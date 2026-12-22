@@ -75,6 +75,7 @@ public class RContractsSubjectNodes extends BaseEntity implements Serializable {
 
     /**
      * 实际完成时间
+     * <p>不通过节点保存接口写入，由后续收款审批流程维护</p>
      */
     private LocalDate actualCompletionDate;
 
@@ -109,7 +110,18 @@ public class RContractsSubjectNodes extends BaseEntity implements Serializable {
     private String paymentInfo = ServiceUtil.EMPTY_ARRAY_JSON;
 
     /**
+     * 附件信息（JSON 数组，元素为 ProofFileDTO：fileName/fileUrl/fileSize）
+     */
+    private String attachmentInfo = ServiceUtil.EMPTY_ARRAY_JSON;
+
+    /**
+     * 历史版本（JSON 数组，元素为 ContractNodeHistoryBO；每次编辑节点追加一条变更前快照）
+     */
+    private String historyInfo = ServiceUtil.EMPTY_ARRAY_JSON;
+
+    /**
      * 确认人ID
+     * <p>不通过节点保存接口写入，由后续收款审批流程维护</p>
      */
     private Long confirmUserId;
 

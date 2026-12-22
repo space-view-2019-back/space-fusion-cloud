@@ -82,6 +82,32 @@ public class AppropriationRequestVO {
     @Schema(description = "拨款描述")
     private String appropriationDescription;
 
+    @JsonFormat(pattern = DatePattern.NORM_DATE_PATTERN)
+    @Schema(description = "付款日期，格式 yyyy-MM-dd")
+    private LocalDate paymentDate;
+
+    @Schema(description = "收款单位（对方单位）")
+    private String payeeUnit;
+
+    @Schema(description = "来源：MARKET-登记即已确认，LEADER_REQUEST-负责人发起付款")
+    private String sourceType;
+
+    @Schema(description = "来源中文描述")
+    private String sourceTypeDesc;
+
+    @Schema(description = "确认状态：PENDING_CONFIRM-待确认，CONFIRMED-已确认")
+    private String confirmStatus;
+
+    @Schema(description = "确认状态中文描述")
+    private String confirmStatusDesc;
+
+    @JsonFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
+    @Schema(description = "确认时间")
+    private LocalDateTime confirmTime;
+
+    @Schema(description = "确认人ID")
+    private Long confirmUserId;
+
     @JsonFormat(pattern = DatePattern.NORM_DATETIME_PATTERN)
     @Schema(description = "创建时间")
     private LocalDateTime createdAt;

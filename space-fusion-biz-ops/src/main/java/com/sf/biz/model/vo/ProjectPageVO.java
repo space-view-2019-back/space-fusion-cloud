@@ -1,6 +1,9 @@
 package com.sf.biz.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.sf.biz.model.enums.ProjectCodeRule;
+import com.sf.biz.model.enums.ProjectProductCategoryEnum;
+import com.sf.biz.model.enums.ProjectStatusEnum;
 import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.core.model.enums.SfProcessStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,10 +15,10 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 项目分页查询VO
+ * <p>字段集：项目名称、项目代号、项目类型、项目分类、用户、项目负责人、用户初步诉求、项目状态类型</p>
  *
  * @author Wh
  * @since 2025-09-22
@@ -34,14 +37,6 @@ public class ProjectPageVO {
     private Long id;
 
     /**
-     * 日期
-     * <p>必填；填报日期</p>
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Schema(description = "日期，必填；填报日期")
-    private LocalDate creationDate;
-
-    /**
      * 项目名称
      * <p>必填；项目全称</p>
      */
@@ -49,43 +44,35 @@ public class ProjectPageVO {
     private String projectName;
 
     /**
-     * 项目编号
-     * <p>必填；全系统唯一</p>
+     * 项目代号
+     * <p>系统自动生成，如 XH21015</p>
      */
-    @Schema(description = "项目编号，必填；全系统唯一")
+    @Schema(description = "项目代号，必填；系统自动生成，如 XH21015")
     private String projectNumber;
 
     /**
-     * 业务类型
-     * <p>必填；字典值</p>
+     * 项目类型
+     * <p>枚举：1-型号 2-单机产品销售 3-协外 4-预先研究 5-自主研发</p>
      */
-    @Schema(description = "业务类型，必填；字典值")
-    private String businessType;
+    @Schema(description = "项目类型，必填；枚举：1-型号 2-单机产品销售 3-协外 4-预先研究 5-自主研发")
+    private ProjectCodeRule projectCategory;
 
     /**
-     * 项目类型属性
-     * <p>必填；字典值</p>
+     * 项目分类
+     * <p>枚举：1-整星/平台 2-单机产品/软件 3-地面设备/服务</p>
      */
-    @Schema(description = "项目类型属性，必填；字典值")
-    private String projectTypeAttr;
+    @Schema(description = "项目分类，必填；枚举：1-整星/平台 2-单机产品/软件 3-地面设备/服务")
+    private ProjectProductCategoryEnum productCategory;
 
     /**
-     * 任务来源
-     * <p>必填；委托方或需求提出方，可多个</p>
+     * 用户
      */
-    @Schema(description = "任务来源，必填；委托方或需求提出方，可多个")
-    private List<String> taskSourceList;
-
-    /**
-     * 承研单位
-     * <p>必填；实际承担研制任务的单位</p>
-     */
-    @Schema(description = "承研单位，必填；实际承担研制任务的单位")
-    private String undertakingUnit;
+    @Schema(description = "用户，必填；委托方/客户单位名称")
+    private String userName;
 
     /**
      * 项目负责人
-     * <p>必填；人员ID</p>
+     * <p>人员ID</p>
      */
     @Schema(description = "项目负责人人员ID，必填")
     private Long projectLeaderId;
@@ -97,56 +84,24 @@ public class ProjectPageVO {
     private String projectLeaderName;
 
     /**
-     * 经费渠道
-     * <p>必填；经费的出资方向或渠道</p>
+     * 责任部门
+     * <p>部门ID</p>
      */
-    @Schema(description = "经费渠道，必填；经费的出资方向或渠道")
-    private String fundingChannel;
+    @Schema(description = "责任部门ID，必填；部门主数据ID")
+    private Long responsibleDeptId;
 
     /**
-     * 经费概算（万元）
-     * <p>必填；项目立项批准的预算总额</p>
+     * 责任部门名称
+     * <p>按部门ID回填</p>
      */
-    @Schema(description = "经费概算（万元），必填；项目立项批准的预算总额")
-    private BigDecimal budgetEstimate;
+    @Schema(description = "责任部门名称")
+    private String responsibleDeptName;
 
     /**
-     * 预计总成本（万元）
-     * <p>必填；测算的项目总成本</p>
+     * 用户初步诉求
      */
-    @Schema(description = "预计总成本（万元），必填；测算的项目总成本")
-    private BigDecimal estimatedTotalCost;
-
-    /**
-     * 研制开始时间
-     * <p>必填；须 ≤ 研制结束时间</p>
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Schema(description = "研制开始时间，必填；须 ≤ 研制结束时间")
-    private LocalDate devStartDate;
-
-    /**
-     * 研制结束时间
-     * <p>必填；须 ≥ 研制开始时间</p>
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Schema(description = "研制结束时间，必填；须 ≥ 研制开始时间")
-    private LocalDate devEndDate;
-
-    /**
-     * 时长（天）
-     * <p>必填；研制周期自然天数</p>
-     */
-    @Schema(description = "时长（天），必填；研制周期自然天数")
-    private Integer devDurationDays;
-
-    /**
-     * 项目启动时间
-     * <p>非必填；默认取研制开始时间</p>
-     */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Schema(description = "项目启动时间，非必填；默认取研制开始时间")
-    private LocalDate startTime;
+    @Schema(description = "用户初步诉求，非必填")
+    private String userInitialDemand;
 
     /**
      * 项目类型
@@ -154,6 +109,105 @@ public class ProjectPageVO {
      */
     @Schema(description = "项目类型，必填；枚举：1-开拓项目，2-立项项目")
     private ProjectTypeEnum projectType;
+
+    /**
+     * 项目状态
+     * <p>枚举：1-推进中 2-转订单 3-关闭</p>
+     */
+    @Schema(description = "项目状态；枚举：1-推进中 2-转订单 3-关闭")
+    private ProjectStatusEnum projectStatus;
+
+    /**
+     * 转订单金额（万元）
+     * <p>状态流转为「转订单」时写入，创建时为空</p>
+     */
+    @Schema(description = "转订单金额（万元），非必填；状态为转订单时写入")
+    private BigDecimal orderAmount;
+
+    /**
+     * 合同总额（万元）
+     * <p>在研字段</p>
+     */
+    @Schema(description = "合同总额（万元），在研字段")
+    private BigDecimal contractAmount;
+
+    /**
+     * 是否签署合同
+     * <p>在研字段；true-是，false-否</p>
+     */
+    @Schema(description = "是否签署合同，在研字段；true-是，false-否")
+    private Boolean signedContract;
+
+    /**
+     * 交付时间
+     * <p>在研字段</p>
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    @Schema(description = "交付时间，在研字段")
+    private LocalDate deliveryDate;
+
+    /**
+     * 直接成本支出上限额（万元）
+     * <p>在研字段；为空表示不设上限</p>
+     */
+    @Schema(description = "直接成本支出上限额（万元），在研字段；为空表示不设上限")
+    private BigDecimal directCostLimit;
+
+    /**
+     * 人工支出上限额（万元）
+     * <p>在研字段；为空表示不设上限</p>
+     */
+    @Schema(description = "人工支出上限额（万元），在研字段；为空表示不设上限")
+    private BigDecimal laborCostLimit;
+
+    /**
+     * 间接分摊支出上限额（万元）
+     * <p>在研字段；为空表示不设上限</p>
+     */
+    @Schema(description = "间接分摊支出上限额（万元），在研字段；为空表示不设上限")
+    private BigDecimal indirectAllocationLimit;
+
+    /**
+     * 目标利润（万元）
+     * <p>在研字段</p>
+     */
+    @Schema(description = "目标利润（万元），在研字段")
+    private BigDecimal targetProfit;
+
+    /**
+     * 已收款（万元）
+     * <p>在研字段</p>
+     */
+    @Schema(description = "已收款（万元），在研字段")
+    private BigDecimal receivedAmount;
+
+    /**
+     * 到期未收款（万元）
+     * <p>在研字段</p>
+     */
+    @Schema(description = "到期未收款（万元），在研字段")
+    private BigDecimal dueUnreceivedAmount;
+
+    /**
+     * 直接成本支出（万元）
+     * <p>在研字段；实际发生额</p>
+     */
+    @Schema(description = "直接成本支出（万元），在研字段；实际发生额")
+    private BigDecimal directCostAmount;
+
+    /**
+     * 人工支出（万元）
+     * <p>在研字段；实际发生额</p>
+     */
+    @Schema(description = "人工支出（万元），在研字段；实际发生额")
+    private BigDecimal laborCostAmount;
+
+    /**
+     * 间接分摊支出（万元）
+     * <p>在研字段；实际发生额</p>
+     */
+    @Schema(description = "间接分摊支出（万元），在研字段；实际发生额")
+    private BigDecimal indirectAllocationAmount;
 
     /**
      * 创建时间
@@ -198,6 +252,5 @@ public class ProjectPageVO {
      */
     @Schema(description = "流程锁定")
     private boolean processLock;
-
 
 }

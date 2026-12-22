@@ -13,6 +13,11 @@
 --
 -- 说明：直接重构，不做历史数据兼容；本脚本假设旧列 budget_type 仍然存在。
 --      模板 ID 约定默认模板为 1（不要用 0，0 是科目树根节点 parent_id）。
+--
+-- 备份方式（2026-12-21 统一改造）：
+--   备份不再新建 public.b_budget_*_bak_YYYYMMDD 散表，改为调用统一快照函数，
+--   数据集中落在 bak_snapshot_header / bak_table_schema / bak_table_data 三张表。
+--   前置：先执行 doc/sql/db_backup_common.sql
 -- 作者：Wh  日期：2026-11-16
 -- =============================================================================
 
@@ -35,15 +40,15 @@ CREATE TABLE IF NOT EXISTS public.b_budget_template
 
 COMMENT ON TABLE public.b_budget_template IS '项目预算模板；预算科目树（b_budget_config）按模板归属，一棵科目树属于一个模板';
 
-COMMENT ON COLUMN public.b_budget_template.id         IS '主键ID（雪花算法）；默认模板约定为 1';
-COMMENT ON COLUMN public.b_budget_template.name       IS '模板名称；必填，唯一，最长50字';
-COMMENT ON COLUMN public.b_budget_template.remark     IS '模板说明；非必填，最长200字';
-COMMENT ON COLUMN public.b_budget_template.sort       IS '排序；升序';
-COMMENT ON COLUMN public.b_budget_template.created_at IS '添加时间';
-COMMENT ON COLUMN public.b_budget_template.created_by IS '添加人ID';
-COMMENT ON COLUMN public.b_budget_template.updated_at IS '修改时间';
-COMMENT ON COLUMN public.b_budget_template.updated_by IS '修改人ID';
-COMMENT ON COLUMN public.b_budget_template.del_flag   IS '删除标识：0-正常，1-删除';
+SELECT public.set_comment('b_budget_template', 'id', '主键ID（雪花算法）；默认模板约定为 1');
+SELECT public.set_comment('b_budget_template', 'name', '模板名称；必填，唯一，最长50字');
+SELECT public.set_comment('b_budget_template', 'remark', '模板说明；非必填，最长200字');
+SELECT public.set_comment('b_budget_template', 'sort', '排序；升序');
+SELECT public.set_comment('b_budget_template', 'created_at', '添加时间');
+SELECT public.set_comment('b_budget_template', 'created_by', '添加人ID');
+SELECT public.set_comment('b_budget_template', 'updated_at', '修改时间');
+SELECT public.set_comment('b_budget_template', 'updated_by', '修改人ID');
+SELECT public.set_comment('b_budget_template', 'del_flag', '删除标识：0-正常，1-删除');
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_b_budget_template_name
     ON public.b_budget_template (name);
@@ -68,9 +73,8 @@ BEGIN
                WHERE table_schema = 'public' AND table_name = 'b_budget_config'
                  AND column_name = 'budget_template_id') THEN
 
-        -- 改名前整表备份，便于核对/回滚
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_budget_config_bak_20261116 AS
-                 SELECT * FROM public.b_budget_config';
+        -- 改名前整表快照（统一备份表，不建散表）
+        PERFORM public.bak_snapshot('20261116_budget_template', 'b_budget_config');
 
         ALTER TABLE public.b_budget_config RENAME COLUMN budget_type TO budget_template_id;
     END IF;
@@ -91,7 +95,7 @@ END $$;
 ALTER TABLE public.b_budget_config
     ALTER COLUMN budget_template_id SET NOT NULL;
 
-COMMENT ON COLUMN public.b_budget_config.budget_template_id IS '项目预算模板ID（b_budget_template.id），科目树按模板隔离；-1 为历史部门科目树（一期不做部门预算，已废弃）';
+SELECT public.set_comment('b_budget_config', 'budget_template_id', '项目预算模板ID（b_budget_template.id），科目树按模板隔离；-1 为历史部门科目树（一期不做部门预算，已废弃）');
 
 CREATE INDEX IF NOT EXISTS idx_b_budget_config_template
     ON public.b_budget_config (budget_template_id, parent_id, sort);
@@ -109,8 +113,8 @@ BEGIN
                WHERE table_schema = 'public' AND table_name = 'b_budget_scheme'
                  AND column_name = 'budget_template_id') THEN
 
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_budget_scheme_bak_20261116 AS
-                 SELECT * FROM public.b_budget_scheme';
+        -- 改名前整表快照（统一备份表，不建散表）
+        PERFORM public.bak_snapshot('20261116_budget_template', 'b_budget_scheme');
 
         ALTER TABLE public.b_budget_scheme RENAME COLUMN budget_type TO budget_template_id;
     END IF;
@@ -127,7 +131,7 @@ BEGIN
     END IF;
 END $$;
 
-COMMENT ON COLUMN public.b_budget_scheme.budget_template_id IS '项目预算模板ID（b_budget_template.id）；预算编制时选择，科目行由模板带出；-1 为历史部门预算单据';
+SELECT public.set_comment('b_budget_scheme', 'budget_template_id', '项目预算模板ID（b_budget_template.id）；预算编制时选择，科目行由模板带出；-1 为历史部门预算单据');
 
 CREATE INDEX IF NOT EXISTS idx_b_budget_scheme_template
     ON public.b_budget_scheme (budget_template_id);
@@ -145,12 +149,9 @@ CREATE INDEX IF NOT EXISTS idx_b_budget_scheme_template
 -- 纯 SQL 实现（不使用 DO 块，避免部分客户端无法解析 $$）
 -- 幂等靠「EXISTS 旧值 0」守卫：迁完表里就没有 0，重复执行命中 0 行
 
--- 备份（表已存在则跳过）
-CREATE TABLE IF NOT EXISTS public.b_budget_config_bak_20261116 AS
-SELECT * FROM public.b_budget_config;
-
-CREATE TABLE IF NOT EXISTS public.b_budget_scheme_bak_20261116 AS
-SELECT * FROM public.b_budget_scheme;
+-- 兜底快照（④ 段已快照过则自动跳过，不重复写入）
+SELECT public.bak_snapshot('20261116_budget_template', 'b_budget_config');
+SELECT public.bak_snapshot('20261116_budget_template', 'b_budget_scheme');
 
 -- ① 科目树：原部门（1）→ -1，先执行，靠 EXISTS 防止重复执行误伤
 UPDATE public.b_budget_config

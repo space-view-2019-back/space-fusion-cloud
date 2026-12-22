@@ -12,6 +12,12 @@
         ar.invoice_type,
         ar.tax_rate,
         ar.appropriation_description,
+        ar.payment_date,
+        ar.payee_unit,
+        ar.source_type,
+        ar.confirm_status,
+        ar.confirm_time,
+        ar.confirm_user_id,
         ar.created_at,
         ar.created_by,
         ar.updated_at,
@@ -81,6 +87,99 @@
         <include refid="baseFrom"/>
         WHERE ar.del_flag = 0
           AND ar.id = #{id}
+    </select>
+
+    <!--
+        节点付款明细分页列表。
+
+        口径说明：
+        1. 一行 = 一张节点付款单（b_appropriation_request），含「待确认」与「已确认」两类，不做金额聚合；
+        2. 关联项目 / 合同 / 标的 / 节点信息用于前端展示与筛选，均为 LEFT JOIN，节点被删除不影响单据展示；
+        3. 数据范围：非管理员仅本人作为项目负责人的项目（bp.project_leader_id）。
+    -->
+    <select id="listPaymentPage" resultType="com.sf.biz.model.vo.contract.ContractNodePaymentPageVO">
+        SELECT
+            p.id                          AS payment_id,
+            p.contract_id                 AS contract_id,
+            bc.contract_name              AS contract_name,
+            p.contract_subject_id         AS contract_subject_id,
+            rcs.subject_content           AS subject_content,
+            p.contract_node_id            AS contract_node_id,
+            n.node_name                   AS node_name,
+            p.project_id                  AS project_id,
+            bp.project_name               AS project_name,
+            p.appropriation_amount        AS payment_amount,
+            p.payment_date                AS payment_date,
+            p.payee_unit                  AS payee_unit,
+            p.invoice_type                AS invoice_type,
+            p.tax_rate                    AS tax_rate,
+            p.appropriation_description   AS payment_description,
+            p.source_type                 AS source_type,
+            p.confirm_status              AS confirm_status,
+            p.confirm_user_id             AS confirm_user_id,
+            p.confirm_time                AS confirm_time,
+            p.created_by                  AS created_by,
+            p.created_at                  AS created_at
+        FROM b_appropriation_request p
+        LEFT JOIN r_contracts_subject_nodes n ON n.id = p.contract_node_id AND n.del_flag = 0
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = p.contract_subject_id AND rcs.del_flag = 0
+        LEFT JOIN b_contracts bc ON bc.id = p.contract_id AND bc.del_flag = 0
+        LEFT JOIN b_projects bp ON bp.id = p.project_id AND bp.del_flag = 0
+        <where>
+            p.del_flag = 0
+            <if test="contractId != null">
+                AND p.contract_id = #{contractId}
+            </if>
+            <if test="contractNodeId != null">
+                AND p.contract_node_id = #{contractNodeId}
+            </if>
+            <if test="projectId != null">
+                AND p.project_id = #{projectId}
+            </if>
+            <if test="nodeName != null and nodeName != ''">
+                AND n.node_name LIKE '%' || #{nodeName} || '%'
+            </if>
+            <if test="confirmStatus != null">
+                AND p.confirm_status = #{confirmStatus}
+            </if>
+            <if test="sourceType != null">
+                AND p.source_type = #{sourceType}
+            </if>
+            <if test="startDate != null">
+                AND p.payment_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND p.payment_date &lt;= #{endDate}
+            </if>
+            <!-- 非管理员数据范围：仅本人作为项目负责人的项目 -->
+            <if test="projectLeaderId != null">
+                AND bp.project_leader_id = #{projectLeaderId}
+            </if>
+        </where>
+        ORDER BY p.payment_date DESC NULLS LAST, p.id DESC
+    </select>
+
+    <!--
+        按节点批量聚合付款金额。
+
+        口径说明：
+        统计未删除（del_flag = 0）的全部付款单，含「待确认」（PENDING_CONFIRM）与「已确认」（CONFIRMED），
+        与「节点付款额度校验」口径一致——待确认单据同样占用节点可付款额度，
+        因此前端据此计算的剩余可付款金额与后端校验不会出现偏差。
+    -->
+    <select id="sumAmountByNodeIds" resultType="com.sf.biz.model.bo.ContractNodePaymentAmountBO">
+        SELECT
+            x.contract_node_id                                AS contract_node_id,
+            COALESCE(SUM(x.appropriation_amount), 0)          AS paid_amount,
+            COALESCE(SUM(CASE WHEN x.confirm_status = 'PENDING_CONFIRM'
+                              THEN x.appropriation_amount ELSE 0 END), 0) AS pending_amount
+        FROM b_appropriation_request x
+        WHERE x.del_flag = 0
+          AND x.contract_node_id IN
+        <foreach collection="nodeIds" item="nodeId" open="(" separator="," close=")">
+            #{nodeId}
+        </foreach>
+        GROUP BY x.contract_node_id
     </select>
 
 </mapper>

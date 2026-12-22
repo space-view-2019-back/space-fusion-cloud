@@ -17,12 +17,14 @@ import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.entity.RDingProcess;
 import com.sf.biz.model.enums.ContractNatureEnum;
 import com.sf.biz.model.enums.ContractNodeStatusEnum;
+import com.sf.biz.model.enums.NodePaymentConfirmStatusEnum;
 import com.sf.biz.service.*;
 import com.sf.biz.util.CalcUtil;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -57,6 +59,15 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
 
     @Autowired
     private BAppropriationRequestMapper appropriationRequestMapper;
+
+    /**
+     * 节点付款单服务
+     * <p>付款实绩口径统一由节点付款单承载，本服务需回调其重算逻辑；
+     * 而付款服务又依赖节点服务，故此处用 {@code @Lazy} 代理注入打破循环依赖。</p>
+     */
+    @Autowired
+    @Lazy
+    private IContractNodePaymentService contractNodePaymentService;
 
     @Override
     public CommonResponse<Boolean> nodeJoinDing(ContractNodeJoinDingDTO contractNodeJoinDingDTO) {
@@ -124,21 +135,19 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
         if (ContractNatureEnum.RECEIVABLE.equals(contracts.getContractNature())) {
             return CommonResponse.error("必须是支出，才可以手动填写..");
         }
-        // 校验：该节点已登记【合同经费拨款请示】单据
-        // TODO 后续拨款请示接入审批流程后，此处需改为校验单据审批状态为「已通过」，而不是仅判断单据存在
-        Long appropriationCount = appropriationRequestMapper.selectCount(
+        // 校验：该节点已登记【已确认】的节点付款单
+        // 付款实绩口径统一由节点付款单承载：金额取已确认付款单合计，日期取最近一笔付款日期，
+        // 避免节点字段与单据字段两处记账导致金额口径不一致
+        Long confirmedCount = appropriationRequestMapper.selectCount(
                 Wrappers.<BAppropriationRequest>lambdaQuery()
                         .eq(BAppropriationRequest::getContractNodeId, contractNodes.getId())
+                        .eq(BAppropriationRequest::getConfirmStatus, NodePaymentConfirmStatusEnum.CONFIRMED)
                         .eq(BAppropriationRequest::getDelFlag, DeleteFlagEnum.NORMAL));
-        if (ObjectUtil.isNull(appropriationCount) || appropriationCount < 1) {
-            return CommonResponse.error("未登记【合同经费拨款请示】..");
+        if (ObjectUtil.isNull(confirmedCount) || confirmedCount < 1) {
+            return CommonResponse.error("未登记【已确认】的节点付款单..");
         }
-        lambdaUpdate()
-                .eq(RContractsSubjectNodes::getId,contractNodes.getId())
-                .set(RContractsSubjectNodes::getTaxValidNodeAmount,contractNodeFundsResultDTO.getTaxValidNodeAmount())
-                .set(RContractsSubjectNodes::getPaymentInfo,JacksonUtil.toJsonString(List.of(new RContractsSubjectNodes.PaymentInfo(contractNodeFundsResultDTO.getTaxValidNodeAmount(),contractNodeFundsResultDTO.getPaymentDate()))))
-                .set(RContractsSubjectNodes::getPaymentDate,contractNodeFundsResultDTO.getPaymentDate())
-                .update();
+        // 按已确认付款单重算节点付款结果与节点状态
+        contractNodePaymentService.recalcNodePaymentState(contractNodes.getId());
 
         return CommonResponse.success(true);
     }
@@ -156,6 +165,14 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
 
     @Override
     public void calculateNodeStatusInternal(RContractsSubjectNodes node, ContractNatureEnum contractNature) {
+        // 「已结清」为终态：确认收 / 付款后节点即为完成状态，不再被后续状态重算降级
+        // 说明：付款侧确认付款后节点置为 SETTLED，若无此保护，钉钉回调、发票标记、节点编辑等
+        //      后续动作触发的状态重算会把节点降级为「待收票、预付款」等中间态，与
+        //      「确认后节点即完成」的约定相悖；删除付款单时 recalcNodePaymentState 会先把
+        //      节点状态置为 INCOMPLETE 再重算，故终态保护不会阻断付款实绩的回退。
+        if (ContractNodeStatusEnum.SETTLED.equals(node.getNodeStatus())) {
+            return;
+        }
         ContractNodeStatusEnum nodeStatus = ContractNatureEnum.RECEIVABLE.equals(contractNature) ? ContractNodeStatusEnum.ADVANCE_PAYMENT : ContractNodeStatusEnum.PENDING_PAYMENT;
         node.setNodeStatus(nodeStatus);
 

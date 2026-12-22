@@ -19,7 +19,7 @@ spring:
 #      url: jdbc:postgresql://localhost:5432/space-fusion-baisc
 #      username: postgres
 #      password: 123456
-      url: jdbc:postgresql://localhost:5432/space-fusion-baisc
+      url: jdbc:postgresql://10.67.206.11:5432/space-fusion-baisc
       username: postgres
       password: 123456
       initial-size: 1

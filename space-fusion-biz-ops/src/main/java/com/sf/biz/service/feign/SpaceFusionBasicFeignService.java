@@ -41,10 +41,10 @@ public interface SpaceFusionBasicFeignService {
     CommonResponse<Map<Long, String>> nameMapped();
 
     /**
-     * 部门名称映射集合
+     * 部门名称与ID的映射（名称 -> ID）
      * @return
      */
-    @GetMapping("/dept/nameMapped")
+    @GetMapping("/dept/nameIdMapped")
     CommonResponse<Map<String, Long>> deptNameMapped();
 
     /**

@@ -1,6 +1,7 @@
 package com.sf.biz.model.dto.contract;
 
 import com.sf.biz.model.dto.BaseDTO;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -13,6 +14,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 合同经费拨款请示保存DTO（需求 V0.41 §4.5.1.4.3）
@@ -69,5 +71,19 @@ public class AppropriationRequestSaveDTO extends BaseDTO {
     @Size(max = 1000, message = "拨款描述长度不能超过1000字符")
     @Schema(description = "拨款描述，非必填，最长1000字")
     private String appropriationDescription;
+
+    /**
+     * 付款日期
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    @Schema(description = "付款日期，非必填，格式 yyyy-MM-dd；为空时默认取当天，计入「今年已付款金额」口径")
+    private LocalDate paymentDate;
+
+    /**
+     * 收款单位（对方单位）
+     */
+    @Size(max = 200, message = "收款单位长度不能超过200字符")
+    @Schema(description = "收款单位（对方单位），非必填，默认带出合同对方单位")
+    private String payeeUnit;
 
 }

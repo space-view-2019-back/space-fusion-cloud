@@ -67,7 +67,6 @@ public class ThirdModelVo {
                 .fromSync(true)
                 .projectName(getName())
                 .projectNumber(getCode())
-                .startTime(getRunDate())
                 .delFlag(DeleteFlagEnum.NORMAL)
                 .versionId(IdUtil.getSnowflakeNextId())
                 .requestId(IdUtil.getSnowflakeNextId())

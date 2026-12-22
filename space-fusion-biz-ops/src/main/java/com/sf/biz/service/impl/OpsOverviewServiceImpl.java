@@ -5,9 +5,12 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.dao.mapper.OpsOverviewMapper;
 import com.sf.biz.model.dto.ops.OpsProjectTableQueryDTO;
+import com.sf.biz.model.dto.ops.OpsReceiptQueryDTO;
 import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.biz.model.vo.ops.OpsKpiVO;
+import com.sf.biz.model.vo.ops.OpsProjectReceiptVO;
 import com.sf.biz.model.vo.ops.OpsProjectTableVO;
+import com.sf.biz.model.vo.ops.OpsReceiptSummaryVO;
 import com.sf.biz.service.IOpsOverviewService;
 import com.sf.biz.service.feign.SpaceFusionBasicFeignService;
 import com.sf.biz.util.BudgetAmountUtil;
@@ -104,6 +107,56 @@ public class OpsOverviewServiceImpl implements IOpsOverviewService {
             }
         });
         return page;
+    }
+
+    @Override
+    public OpsReceiptSummaryVO receiptSummary(OpsReceiptQueryDTO queryDTO) {
+        fillReceiptQuery(queryDTO);
+        OpsReceiptSummaryVO summary = opsOverviewMapper.selectReceiptSummary(queryDTO);
+        if (ObjectUtil.isNull(summary)) {
+            summary = new OpsReceiptSummaryVO();
+        }
+        summary.setContractAmount(BudgetAmountUtil.nullToZero(summary.getContractAmount()));
+        summary.setAnnualPlanAmount(BudgetAmountUtil.nullToZero(summary.getAnnualPlanAmount()));
+        summary.setReceivedAmount(BudgetAmountUtil.nullToZero(summary.getReceivedAmount()));
+        summary.setDueReceivableAmount(BudgetAmountUtil.nullToZero(summary.getDueReceivableAmount()));
+        return summary;
+    }
+
+    @Override
+    public Page<OpsProjectReceiptVO> receiptProjectList(OpsReceiptQueryDTO queryDTO) {
+        fillReceiptQuery(queryDTO);
+        Page<OpsProjectReceiptVO> page = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
+        Page<OpsProjectReceiptVO> result = opsOverviewMapper.selectProjectReceiptPage(page, queryDTO);
+        if (CollectionUtil.isEmpty(result.getRecords())) {
+            return result;
+        }
+
+        Map<Long, UserBasicInfoVo> userMap = getUserMap();
+        result.getRecords().forEach(vo -> {
+            ProjectTypeEnum projectType = ProjectTypeEnum.fromValue(vo.getProjectType());
+            if (Objects.nonNull(projectType)) {
+                vo.setProjectTypeLabel(projectType.getLabel());
+            }
+
+            UserBasicInfoVo leader = userMap.get(vo.getProjectLeaderId());
+            if (Objects.nonNull(leader)) {
+                vo.setProjectLeaderName(leader.getNickname());
+            }
+        });
+        return result;
+    }
+
+    /**
+     * 补齐回款统计的年度与基准日参数
+     * <p>年度为空取当前年；年度计划回款按自然年切片，到期应收款以当天为判定基准。</p>
+     */
+    private void fillReceiptQuery(OpsReceiptQueryDTO queryDTO) {
+        int year = ObjectUtil.isNull(queryDTO.getYear()) ? LocalDate.now().getYear() : queryDTO.getYear();
+        queryDTO.setYear(year);
+        queryDTO.setYearStart(LocalDate.of(year, 1, 1));
+        queryDTO.setYearEnd(LocalDate.of(year, 12, 31));
+        queryDTO.setToday(LocalDate.now());
     }
 
     /**

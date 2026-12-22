@@ -20,7 +20,6 @@ import com.sf.biz.model.enums.NodeChangeProcessSourceEnum;
 import com.sf.biz.model.vo.contract.ContractNodeChangeRecordVO;
 import com.sf.biz.service.IBContractNodeChangeRecordService;
 import com.sf.biz.service.feign.SpaceFusionBasicFeignService;
-import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.JacksonUtil;
@@ -75,26 +74,12 @@ public class BContractNodeChangeRecordServiceImpl
             return false;
         }
 
-        boolean plannedDateChanged = diffs.stream().anyMatch(item -> "plannedDate".equals(item.getField()));
-        boolean onlyConfirm = !plannedDateChanged && diffs.stream()
-                .allMatch(item -> "actualCompletionDate".equals(item.getField()));
-
         ContractNatureEnum contractNature = contract.getContractNature();
-        ContractNodeChangeActionEnum actionType = onlyConfirm
-                ? ContractNodeChangeActionEnum.CONFIRM
-                : ContractNodeChangeActionEnum.ADJUST;
+        // 节点信息仅保留名称/计划时间/金额/附件，任何变更均记为「节点调整」
+        ContractNodeChangeActionEnum actionType = ContractNodeChangeActionEnum.ADJUST;
 
-        // 计划时间变更属于需求 R23「节点变更」，必须填写变更原因；
-        // 收款节点（项目收款合同）还须上传证明材料。
-        List<ProofFileDTO> proofFiles = normalizeProofFiles(saveDTO.getProofFiles());
-        if (plannedDateChanged) {
-            if (StrUtil.isBlank(saveDTO.getChangeReason())) {
-                throw new InvalidParamException("变更节点计划时间必须填写变更原因");
-            }
-            if (ContractNatureEnum.RECEIVABLE.equals(contractNature) && CollectionUtil.isEmpty(proofFiles)) {
-                throw new InvalidParamException("收款节点变更计划时间必须上传证明材料");
-            }
-        }
+        // 附件为节点信息的一部分，随本次提交整体覆盖，非必填
+        List<ProofFileDTO> attachments = normalizeAttachments(saveDTO.getAttachments());
 
         Long contractId = ObjectUtil.isNotNull(beforeNode.getContractId())
                 ? beforeNode.getContractId() : contract.getId();
@@ -109,8 +94,7 @@ public class BContractNodeChangeRecordServiceImpl
                 .setBeforePlannedDate(beforeNode.getPlannedDate())
                 .setAfterPlannedDate(saveDTO.getPlannedDate())
                 .setChangeData(JacksonUtil.toJsonString(diffs))
-                .setChangeReason(saveDTO.getChangeReason())
-                .setProofFiles(JacksonUtil.toJsonString(proofFiles))
+                .setProofFiles(JacksonUtil.toJsonString(attachments))
                 .setProcessSource(NodeChangeProcessSourceEnum.NONE)
                 .setApprovalStatus(NodeChangeApprovalStatusEnum.NOT_REQUIRED);
         record.pushCreatedInfo(currentUserId);
@@ -149,6 +133,7 @@ public class BContractNodeChangeRecordServiceImpl
 
     /**
      * 计算节点变更明细（只比较本次提交的字段；提交值为空的字段视为未修改）
+     * <p>节点信息仅包含：节点名称、计划时间、节点金额（含税）、附件</p>
      *
      * @param beforeNode 变更前节点
      * @param saveDTO    本次提交值
@@ -173,15 +158,12 @@ public class BContractNodeChangeRecordServiceImpl
             diffs.add(new NodeChangeFieldDiff("taxNodeAmount", "节点金额（含税）",
                     beforeNode.getTaxNodeAmount(), saveDTO.getTaxNodeAmount()));
         }
-        if (ObjectUtil.isNotNull(saveDTO.getActualCompletionDate())
-                && !Objects.equals(beforeNode.getActualCompletionDate(), saveDTO.getActualCompletionDate())) {
-            diffs.add(new NodeChangeFieldDiff("actualCompletionDate", "实际完成时间",
-                    beforeNode.getActualCompletionDate(), saveDTO.getActualCompletionDate()));
-        }
-        if (ObjectUtil.isNotNull(saveDTO.getConfirmUserId())
-                && !Objects.equals(beforeNode.getConfirmUserId(), saveDTO.getConfirmUserId())) {
-            diffs.add(new NodeChangeFieldDiff("confirmUserId", "确认人ID",
-                    beforeNode.getConfirmUserId(), saveDTO.getConfirmUserId()));
+        List<ProofFileDTO> attachments = normalizeAttachments(saveDTO.getAttachments());
+        String beforeAttachments = StrUtil.isBlank(beforeNode.getAttachmentInfo())
+                ? "[]" : beforeNode.getAttachmentInfo();
+        String afterAttachments = JacksonUtil.toJsonString(attachments);
+        if (!Objects.equals(beforeAttachments, afterAttachments)) {
+            diffs.add(new NodeChangeFieldDiff("attachments", "附件", beforeAttachments, afterAttachments));
         }
         return diffs;
     }
@@ -200,13 +182,13 @@ public class BContractNodeChangeRecordServiceImpl
     }
 
     /**
-     * 证明材料清洗：过滤空地址，保留有效文件
+     * 附件清洗：过滤空地址，保留有效文件
      */
-    private List<ProofFileDTO> normalizeProofFiles(List<ProofFileDTO> proofFiles) {
-        if (CollectionUtil.isEmpty(proofFiles)) {
+    private List<ProofFileDTO> normalizeAttachments(List<ProofFileDTO> attachments) {
+        if (CollectionUtil.isEmpty(attachments)) {
             return Collections.emptyList();
         }
-        return proofFiles.stream()
+        return attachments.stream()
                 .filter(Objects::nonNull)
                 .filter(item -> StrUtil.isNotBlank(item.getFileUrl()))
                 .peek(item -> item.setFileUrl(item.getFileUrl().trim()))

@@ -84,11 +84,12 @@ public class BContractNodeChangeRecord extends BaseEntity {
 
     /**
      * 变更原因
+     * <p>节点信息已精简为名称/计划时间/金额/附件，当前不写入，预留</p>
      */
     private String changeReason;
 
     /**
-     * 证明材料（JSON 数组，元素为 ProofFileDTO；收款节点变更计划时间时必填）
+     * 附件（JSON 数组，元素为 ProofFileDTO：fileName/fileUrl/fileSize）
      */
     private String proofFiles = ServiceUtil.EMPTY_ARRAY_JSON;
 

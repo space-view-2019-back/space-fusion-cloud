@@ -9,7 +9,8 @@
            发票开具申请单(b_invoice_application.invoice_amount)单位为「元」，与上述口径不同，
            故开票相关指标暂不纳入本聚合，待单位口径确认后再行补充；
         2. 合同额只统计「项目收款合同」(contract_nature = 'RECEIVABLE') 的标的含税金额；
-        3. 已回款取到款通知单(b_receipt_notice)金额合计；
+        3. 已回款取节点收款单(b_contract_node_receipt)中「已确认」的金额合计
+           （含市场部直接登记与负责人请款确认两类来源，与节点收款口径一致）；
         4. 预算取 b_budget_scheme_item 本年明细合计，预算单据需未删除且口径为 data_scope。
     -->
 
@@ -33,8 +34,9 @@
                       WHERE s.del_flag = 0
                         AND c.contract_nature = 'RECEIVABLE'), 0) AS contract_amount,
             COALESCE((SELECT SUM(r.receipt_amount)
-                      FROM b_receipt_notice r
-                      WHERE r.del_flag = 0), 0) AS received_amount
+                      FROM b_contract_node_receipt r
+                      WHERE r.confirm_status = 'CONFIRMED'
+                        AND r.del_flag = 0), 0) AS received_amount
     </select>
 
     <select id="selectProjectTable" resultType="com.sf.biz.model.vo.ops.OpsProjectTableVO">
@@ -47,42 +49,155 @@
             p.project_leader_id,
             <include refid="contractAmountExpr"/> AS contract_amount,
             COALESCE((SELECT SUM(r.receipt_amount)
-                      FROM b_receipt_notice r
-                      WHERE r.del_flag = 0
+                      FROM b_contract_node_receipt r
+                      WHERE r.confirm_status = 'CONFIRMED'
+                        AND r.del_flag = 0
                         AND r.project_id = p.id), 0) AS received_amount,
             (SELECT COUNT(1)
              FROM b_budget_scheme_item i
                       INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
              WHERE i.del_flag = 0
                AND i.project_id = p.id
-               AND i.budget_year = #{budgetYear}
-               AND bs.data_scope = #{budgetDataScope}) AS budget_item_count,
+               AND i.budget_year = #{query.budgetYear}
+               AND bs.data_scope = #{query.budgetDataScope}) AS budget_item_count,
             (SELECT SUM(i.amount)
              FROM b_budget_scheme_item i
                       INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
              WHERE i.del_flag = 0
                AND i.project_id = p.id
-               AND i.budget_year = #{budgetYear}
-               AND bs.data_scope = #{budgetDataScope}) AS budget_amount,
+               AND i.budget_year = #{query.budgetYear}
+               AND bs.data_scope = #{query.budgetDataScope}) AS budget_amount,
             (SELECT SUM(i.exec_amount)
              FROM b_budget_scheme_item i
                       INNER JOIN b_budget_scheme bs ON bs.id = i.scheme_id AND bs.del_flag = 0
              WHERE i.del_flag = 0
                AND i.project_id = p.id
-               AND i.budget_year = #{budgetYear}
-               AND bs.data_scope = #{budgetDataScope}) AS budget_exec_amount
+               AND i.budget_year = #{query.budgetYear}
+               AND bs.data_scope = #{query.budgetDataScope}) AS budget_exec_amount
         FROM b_projects p
         WHERE p.del_flag = 0
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectQuery)">
-            AND (p.project_name LIKE CONCAT('%', #{projectQuery}, '%')
-            OR p.project_number LIKE CONCAT('%', #{projectQuery}, '%'))
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.projectQuery)">
+            AND (p.project_name LIKE CONCAT('%', #{query.projectQuery}, '%')
+            OR p.project_number LIKE CONCAT('%', #{query.projectQuery}, '%'))
         </if>
-        <if test="projectType != null">
-            AND p.project_type = #{projectType}
+        <if test="query.projectType != null">
+            AND p.project_type = #{query.projectType}
         </if>
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(businessType)">
-            AND p.business_type = #{businessType}
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.businessType)">
+            AND p.business_type = #{query.businessType}
         </if>
+        ORDER BY p.created_at DESC, p.id DESC
+    </select>
+
+    <!--
+        回款统计（汇总 / 项目明细共用同一套聚合子查询，保证汇总与明细数字一致）。
+
+        口径说明（金额单位：万元）：
+        1. 合同总金额：在研项目合同总额（b_projects.contract_amount）逐项目累加，为空按 0 计；
+        2. 年度计划回款：合同节点计划时间落在查询年度内的节点金额合计（tax_node_amount）；
+        3. 已回款：节点收款单（b_contract_node_receipt）中「已确认」（confirm_status = 'CONFIRMED'）的金额合计；
+        4. 到期应收款：计划时间已到（planned_date <= 查询基准日）的合同节点，金额扣减该节点已确认收款额后的净额
+           （节点金额 - 该节点已确认收款额，下限 0）；已确认收到的部分不计入到期应收款；
+        5. 付款合同（contract_nature = 'EXPENDITURE'）的节点不计入第 2、4 项。
+    -->
+
+    <!-- 年度计划回款：合同节点计划时间落在查询年度内 -->
+    <sql id="annualPlanJoin">
+        LEFT JOIN (
+            SELECT rcs.project_id, SUM(n.tax_node_amount) AS amount
+            FROM r_contracts_subject_nodes n
+                     INNER JOIN r_contracts_subject rcs ON rcs.id = n.contract_subject_id AND rcs.del_flag = 0
+                     INNER JOIN b_contracts bc ON bc.id = n.contract_id AND bc.del_flag = 0
+            WHERE n.del_flag = 0
+              AND bc.contract_nature = 'RECEIVABLE'
+              AND n.planned_date &gt;= #{query.yearStart}
+              AND n.planned_date &lt;= #{query.yearEnd}
+            GROUP BY rcs.project_id
+        ) ap ON ap.project_id = p.id
+    </sql>
+
+    <!-- 已回款：节点收款单已确认金额 -->
+    <sql id="receivedJoin">
+        LEFT JOIN (
+            SELECT r.project_id, SUM(r.receipt_amount) AS amount
+            FROM b_contract_node_receipt r
+            WHERE r.del_flag = 0
+              AND r.confirm_status = 'CONFIRMED'
+            GROUP BY r.project_id
+        ) rc ON rc.project_id = p.id
+    </sql>
+
+    <!--
+        到期应收款：计划时间已到、且系统尚未确认收款的部分。
+        口径：节点金额（tax_node_amount）扣减该节点已确认收款额（b_contract_node_receipt 中 confirm_status = 'CONFIRMED' 的合计），
+        差额下限为 0；已确认收到的部分不计入到期应收款。
+        注意：不以 node_status = 'SETTLED' 作为过滤条件——节点只要存在一笔已确认收款即被置为 SETTLED，
+             部分收款节点会被整节点剔除，导致已收部分与未收部分同时漏统计。
+    -->
+    <sql id="dueReceivableJoin">
+        LEFT JOIN (
+            SELECT rcs.project_id,
+                   SUM(GREATEST(COALESCE(n.tax_node_amount, 0) - COALESCE(rc.amt, 0), 0)) AS amount
+            FROM r_contracts_subject_nodes n
+                     INNER JOIN r_contracts_subject rcs ON rcs.id = n.contract_subject_id AND rcs.del_flag = 0
+                     INNER JOIN b_contracts bc ON bc.id = n.contract_id AND bc.del_flag = 0
+                     LEFT JOIN (
+                SELECT contract_node_id, SUM(receipt_amount) AS amt
+                FROM b_contract_node_receipt
+                WHERE del_flag = 0
+                  AND confirm_status = 'CONFIRMED'
+                GROUP BY contract_node_id
+            ) rc ON rc.contract_node_id = n.id
+            WHERE n.del_flag = 0
+              AND bc.contract_nature = 'RECEIVABLE'
+              AND n.planned_date IS NOT NULL
+              AND n.planned_date &lt;= #{query.today}
+            GROUP BY rcs.project_id
+        ) dr ON dr.project_id = p.id
+    </sql>
+
+    <!-- 项目筛选条件（汇总与明细共用） -->
+    <sql id="projectFilter">
+        <if test="query.projectQuery != null and query.projectQuery != ''">
+            AND (p.project_name LIKE CONCAT('%', #{query.projectQuery}, '%')
+            OR p.project_number LIKE CONCAT('%', #{query.projectQuery}, '%'))
+        </if>
+        <if test="query.projectType != null">
+            AND p.project_type = #{query.projectType}
+        </if>
+    </sql>
+
+    <select id="selectReceiptSummary" resultType="com.sf.biz.model.vo.ops.OpsReceiptSummaryVO">
+        SELECT
+            COALESCE(SUM(p.contract_amount), 0) AS contract_amount,
+            COALESCE(SUM(ap.amount), 0) AS annual_plan_amount,
+            COALESCE(SUM(rc.amount), 0) AS received_amount,
+            COALESCE(SUM(dr.amount), 0) AS due_receivable_amount
+        FROM b_projects p
+        <include refid="annualPlanJoin"/>
+        <include refid="receivedJoin"/>
+        <include refid="dueReceivableJoin"/>
+        WHERE p.del_flag = 0
+        <include refid="projectFilter"/>
+    </select>
+
+    <select id="selectProjectReceiptPage" resultType="com.sf.biz.model.vo.ops.OpsProjectReceiptVO">
+        SELECT
+            p.id AS project_id,
+            p.project_name,
+            p.project_number,
+            p.project_type,
+            p.project_leader_id,
+            COALESCE(p.contract_amount, 0) AS contract_amount,
+            COALESCE(ap.amount, 0) AS annual_plan_amount,
+            COALESCE(rc.amount, 0) AS received_amount,
+            COALESCE(dr.amount, 0) AS due_receivable_amount
+        FROM b_projects p
+        <include refid="annualPlanJoin"/>
+        <include refid="receivedJoin"/>
+        <include refid="dueReceivableJoin"/>
+        WHERE p.del_flag = 0
+        <include refid="projectFilter"/>
         ORDER BY p.created_at DESC, p.id DESC
     </select>
 

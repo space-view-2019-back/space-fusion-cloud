@@ -3,6 +3,8 @@ package com.sf.biz.model.vo.contract;
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.sf.biz.model.dto.BaseDTO;
+import com.sf.biz.model.bo.ContractNodeHistoryBO;
+import com.sf.biz.model.dto.contract.ProofFileDTO;
 import com.sf.biz.model.entity.RContractsSubjectNodes;
 import com.sf.biz.model.enums.ContractNatureEnum;
 import com.sf.biz.model.enums.ContractNodeStatusEnum;
@@ -112,6 +114,24 @@ public class ContractVO extends BaseDTO {
      */
     @Schema(description = "更新时间")
     protected LocalDateTime updatedAt;
+
+    /**
+     * 项目编号集合（合同标的关联项目的项目编号）
+     */
+    @Schema(description = "项目编号集合")
+    private List<String> projectNumbers;
+
+    /**
+     * 所属部门ID集合（合同标的关联项目的责任部门）
+     */
+    @Schema(description = "所属部门ID集合")
+    private List<Long> deptIdList;
+
+    /**
+     * 所属部门名称集合
+     */
+    @Schema(description = "所属部门名称集合")
+    private List<String> deptNames;
 
     /**
      * 合同标的列表
@@ -295,6 +315,18 @@ public class ContractVO extends BaseDTO {
 
         @Schema(description = "付款明细")
         private List<RContractsSubjectNodes.PaymentInfo> paymentInfos;
+
+        /**
+         * 附件
+         */
+        @Schema(description = "附件")
+        private List<ProofFileDTO> attachments;
+
+        /**
+         * 历史版本
+         */
+        @Schema(description = "历史版本，按时间正序；每次编辑节点追加一条变更前快照")
+        private List<ContractNodeHistoryBO> history;
 
     }
 }

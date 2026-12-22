@@ -2,4 +2,165 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sf.biz.dao.mapper.RContractSubjectNodesMapper">
 
+    <select id="listPage" resultType="com.sf.biz.model.vo.contract.ContractNodePageVO">
+        SELECT
+            n.id                         AS id,
+            n.contract_id               AS contract_id,
+            bc.contract_name            AS contract_name,
+            bc.contract_number          AS contract_number,
+            bc.contract_nature          AS contract_nature,
+            n.contract_subject_id       AS contract_subject_id,
+            rcs.subject_content         AS subject_content,
+            rcs.project_id              AS project_id,
+            bp.project_name             AS project_name,
+            bp.project_leader_id        AS project_leader_id,
+            n.node_name                 AS node_name,
+            n.planned_date              AS planned_date,
+            n.tax_node_amount           AS tax_node_amount,
+            n.tax_valid_node_amount     AS tax_valid_node_amount,
+            n.actual_completion_date    AS actual_completion_date,
+            n.node_status               AS node_status,
+            n.complete_node_invoice     AS complete_node_invoice,
+            n.invoice_total             AS invoice_total,
+            n.attachment_info           AS attachment_info,
+            n.updated_at                AS updated_at
+        FROM r_contracts_subject_nodes n
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = n.contract_subject_id AND rcs.del_flag = 0
+        LEFT JOIN b_contracts bc ON bc.id = n.contract_id AND bc.del_flag = 0
+        LEFT JOIN b_projects bp ON bp.id = rcs.project_id AND bp.del_flag = 0
+        <where>
+            n.del_flag = 0
+            <if test="contractId != null">
+                AND n.contract_id = #{contractId}
+            </if>
+            <if test="contractSubjectId != null">
+                AND n.contract_subject_id = #{contractSubjectId}
+            </if>
+            <if test="projectId != null">
+                AND rcs.project_id = #{projectId}
+            </if>
+            <if test="nodeName != null and nodeName != ''">
+                AND n.node_name LIKE '%' || #{nodeName} || '%'
+            </if>
+            <!-- 非管理员数据范围：仅本人作为项目负责人的项目 -->
+            <if test="projectLeaderId != null">
+                AND bp.project_leader_id = #{projectLeaderId}
+            </if>
+        </where>
+        ORDER BY n.planned_date DESC, n.id DESC
+    </select>
+
+    <!--
+        已收款 / 已付款合同节点分页列表（节点维度聚合收付款实绩）。
+
+        口径说明：
+        1. 收款（contract_nature = 'RECEIVABLE'）：
+           以节点收款单 b_contract_node_receipt 中「已确认」（confirm_status = 'CONFIRMED'）的单据为实绩，
+           rcy 为所选年份内的收款聚合（yearStart/yearEnd 为空时等同全量），rca 为全量聚合；
+        2. 付款（contract_nature = 'EXPENDITURE'）：
+           以节点付款单 b_appropriation_request 中「已确认」（confirm_status = 'CONFIRMED'）的单据为实绩，
+           apy 为所选年份内的付款聚合（yearStart/yearEnd 为空时等同全量），apa 为全量聚合；
+        3. 数据范围：非管理员仅本人作为项目负责人的项目（bp.project_leader_id）。
+    -->
+    <select id="listFundPage" resultType="com.sf.biz.model.vo.contract.ContractNodeFundPageVO">
+        SELECT
+            n.id                         AS id,
+            n.contract_id               AS contract_id,
+            bc.contract_name            AS contract_name,
+            bc.contract_number          AS contract_number,
+            bc.contract_nature          AS contract_nature,
+            n.contract_subject_id       AS contract_subject_id,
+            rcs.subject_content         AS subject_content,
+            rcs.project_id              AS project_id,
+            bp.project_name             AS project_name,
+            bp.project_leader_id        AS project_leader_id,
+            n.node_name                 AS node_name,
+            n.planned_date              AS planned_date,
+            n.tax_node_amount           AS tax_node_amount,
+            n.actual_completion_date    AS actual_completion_date,
+            n.node_status               AS node_status,
+            CASE WHEN bc.contract_nature = 'RECEIVABLE' THEN rcy.fund_amount ELSE apy.fund_amount END AS fund_amount,
+            CASE WHEN bc.contract_nature = 'RECEIVABLE' THEN rca.fund_amount ELSE apa.fund_amount END AS fund_total_amount,
+            CASE WHEN bc.contract_nature = 'RECEIVABLE' THEN rcy.fund_count ELSE apy.fund_count END AS fund_count,
+            CASE WHEN bc.contract_nature = 'RECEIVABLE' THEN rcy.fund_date ELSE apy.fund_date END AS fund_date
+        FROM r_contracts_subject_nodes n
+        INNER JOIN b_contracts bc ON bc.id = n.contract_id AND bc.del_flag = 0
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = n.contract_subject_id AND rcs.del_flag = 0
+        LEFT JOIN b_projects bp ON bp.id = rcs.project_id AND bp.del_flag = 0
+        LEFT JOIN (
+            SELECT contract_node_id,
+                   SUM(receipt_amount) AS fund_amount,
+                   COUNT(1)            AS fund_count,
+                   MAX(receipt_date)   AS fund_date
+            FROM b_contract_node_receipt
+            WHERE del_flag = 0
+              AND confirm_status = 'CONFIRMED'
+            GROUP BY contract_node_id
+        ) rca ON rca.contract_node_id = n.id
+        LEFT JOIN (
+            SELECT contract_node_id,
+                   SUM(receipt_amount) AS fund_amount,
+                   COUNT(1)            AS fund_count,
+                   MAX(receipt_date)   AS fund_date
+            FROM b_contract_node_receipt
+            WHERE del_flag = 0
+              AND confirm_status = 'CONFIRMED'
+            <if test="yearStart != null">
+                AND receipt_date &gt;= #{yearStart}
+                AND receipt_date &lt;= #{yearEnd}
+            </if>
+            GROUP BY contract_node_id
+        ) rcy ON rcy.contract_node_id = n.id
+        LEFT JOIN (
+            SELECT contract_node_id,
+                   SUM(appropriation_amount) AS fund_amount,
+                   COUNT(1)                   AS fund_count,
+                   MAX(payment_date)          AS fund_date
+            FROM b_appropriation_request
+            WHERE del_flag = 0
+              AND confirm_status = 'CONFIRMED'
+            GROUP BY contract_node_id
+        ) apa ON apa.contract_node_id = n.id
+        LEFT JOIN (
+            SELECT contract_node_id,
+                   SUM(appropriation_amount) AS fund_amount,
+                   COUNT(1)                   AS fund_count,
+                   MAX(payment_date)          AS fund_date
+            FROM b_appropriation_request
+            WHERE del_flag = 0
+              AND confirm_status = 'CONFIRMED'
+            <if test="yearStart != null">
+                AND payment_date &gt;= #{yearStart}
+                AND payment_date &lt;= #{yearEnd}
+            </if>
+            GROUP BY contract_node_id
+        ) apy ON apy.contract_node_id = n.id
+        <where>
+            n.del_flag = 0
+            AND bc.contract_nature = #{natureValue}
+            <choose>
+                <when test="natureValue == 'RECEIVABLE'">
+                    AND rcy.contract_node_id IS NOT NULL
+                </when>
+                <otherwise>
+                    AND apy.contract_node_id IS NOT NULL
+                </otherwise>
+            </choose>
+            <if test="projectId != null">
+                AND rcs.project_id = #{projectId}
+            </if>
+            <if test="contractId != null">
+                AND n.contract_id = #{contractId}
+            </if>
+            <if test="nodeName != null and nodeName != ''">
+                AND n.node_name LIKE CONCAT('%', #{nodeName}, '%')
+            </if>
+            <!-- 非管理员数据范围：仅本人作为项目负责人的项目 -->
+            <if test="projectLeaderId != null">
+                AND bp.project_leader_id = #{projectLeaderId}
+            </if>
+        </where>
+        ORDER BY fund_date DESC NULLS LAST, n.id DESC
+    </select>
+
 </mapper>

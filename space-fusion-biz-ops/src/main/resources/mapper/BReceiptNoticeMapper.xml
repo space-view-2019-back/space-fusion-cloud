@@ -2,6 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sf.biz.dao.mapper.BReceiptNoticeMapper">
 
+    <!--
+        到款通知单 = 节点收款单（b_contract_node_receipt）的「市场部直接登记」来源（source_type = 'MARKET'）。
+        节点累计已到款金额按「已确认」单据统计，与节点收款口径一致（负责人请款待确认单据不计入）。
+    -->
     <sql id="baseColumns">
         rn.id,
         rn.project_id,
@@ -26,18 +30,20 @@
         rcsn.planned_date,
         rcsn.tax_node_amount,
         COALESCE((SELECT SUM(x.receipt_amount)
-                  FROM b_receipt_notice x
+                  FROM b_contract_node_receipt x
                   WHERE x.contract_node_id = rn.contract_node_id
+                    AND x.confirm_status = 'CONFIRMED'
                     AND x.del_flag = 0), 0) AS node_accumulated_amount,
         COALESCE(rcsn.tax_node_amount, 0) -
         COALESCE((SELECT SUM(x.receipt_amount)
-                  FROM b_receipt_notice x
+                  FROM b_contract_node_receipt x
                   WHERE x.contract_node_id = rn.contract_node_id
+                    AND x.confirm_status = 'CONFIRMED'
                     AND x.del_flag = 0), 0) AS node_remaining_amount
     </sql>
 
     <sql id="baseFrom">
-        FROM b_receipt_notice rn
+        FROM b_contract_node_receipt rn
         LEFT JOIN b_projects bp ON bp.id = rn.project_id
         LEFT JOIN b_contracts bc ON bc.id = rn.contract_id
         LEFT JOIN r_contracts_subject rcs ON rcs.id = rn.contract_subject_id
@@ -50,6 +56,7 @@
         <include refid="baseFrom"/>
         <where>
             rn.del_flag = 0
+            AND rn.source_type = 'MARKET'
             <if test="id != null">
                 AND rn.id = #{id}
             </if>
@@ -86,6 +93,7 @@
         <include refid="baseColumns"/>
         <include refid="baseFrom"/>
         WHERE rn.del_flag = 0
+          AND rn.source_type = 'MARKET'
           AND rn.id = #{id}
     </select>
 
