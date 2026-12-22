@@ -1,9 +1,13 @@
 package com.sf.biz.controller;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.sf.biz.model.dto.ops.OpsProjectTableQueryDTO;
+import com.sf.biz.model.dto.ops.OpsReceiptQueryDTO;
 import com.sf.biz.model.vo.ops.OpsKpiVO;
+import com.sf.biz.model.vo.ops.OpsProjectReceiptVO;
 import com.sf.biz.model.vo.ops.OpsProjectTableVO;
+import com.sf.biz.model.vo.ops.OpsReceiptSummaryVO;
 import com.sf.biz.service.IOpsOverviewService;
 import com.sf.core.annotation.SatPermission;
 import com.sf.core.model.bo.CommonResponse;
@@ -57,6 +61,37 @@ public class OpsOverviewController {
             @RequestBody @Valid OpsProjectTableQueryDTO queryDTO) {
         log.info("开始查询经营总览项目明细，查询条件: {}", queryDTO);
         return CommonResponse.success(opsOverviewService.projectTable(queryDTO));
+    }
+
+    /**
+     * 回款统计汇总
+     * <p>合同总金额、年度计划回款、已回款、到期应收款（金额单位：万元）。
+     * 汇总口径为命中筛选条件的项目集合合计，与「回款统计项目明细」数字一致。</p>
+     */
+    @Operation(summary = "回款统计汇总",
+            description = "合同总金额、年度计划回款、已回款、到期应收款（金额单位：万元）；"
+                    + "口径：合同总金额=收款合同标的含税金额合计；年度计划回款=计划时间落在本年度内的合同节点金额合计；"
+                    + "已回款=节点收款单已确认金额合计；到期应收款=计划时间已到且节点未结清的合同节点金额合计")
+    @PostMapping("/receipt/summary")
+    @SatPermission(apiDesc = "经营总览-回款统计汇总")
+    public CommonResponse<OpsReceiptSummaryVO> receiptSummary(
+            @RequestBody(required = false) @Valid OpsReceiptQueryDTO queryDTO) {
+        log.info("查询回款统计汇总，查询条件: {}", queryDTO);
+        return CommonResponse.success(opsOverviewService.receiptSummary(
+                ObjectUtil.defaultIfNull(queryDTO, new OpsReceiptQueryDTO())));
+    }
+
+    /**
+     * 回款统计项目明细分页
+     */
+    @Operation(summary = "回款统计项目明细",
+            description = "分页返回项目明细：编号、类型、负责人、合同总金额、年度计划回款、已回款、到期应收款（金额单位：万元）")
+    @PostMapping("/receipt/project-list")
+    @SatPermission(apiDesc = "经营总览-回款统计项目明细")
+    public CommonResponse<Page<OpsProjectReceiptVO>> receiptProjectList(
+            @RequestBody @Valid OpsReceiptQueryDTO queryDTO) {
+        log.info("查询回款统计项目明细，查询条件: {}", queryDTO);
+        return CommonResponse.success(opsOverviewService.receiptProjectList(queryDTO));
     }
 
 }

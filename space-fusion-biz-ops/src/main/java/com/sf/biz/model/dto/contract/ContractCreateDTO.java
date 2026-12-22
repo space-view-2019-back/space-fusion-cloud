@@ -170,12 +170,14 @@ public class ContractCreateDTO extends BaseDTO {
 
         /**
          * 节点ID
+         * <p>系统节点匹配用（读取科研生产计划带入的节点），非业务字段</p>
          */
-        @Schema(description = "节点ID")
+        @Schema(description = "节点ID，系统节点匹配用")
         private Long nodeId;
 
         /**
          * 合同标的ID
+         * <p>节点归属的合同标的，非业务字段；单独保存节点时必填，保存合同时由服务端回填</p>
          */
         @Schema(description = "合同标的ID")
         private Long contractSubjectId;
@@ -197,42 +199,21 @@ public class ContractCreateDTO extends BaseDTO {
         private LocalDate plannedDate;
 
         /**
-         * 节点金额（含税）
+         * 节点金额（含税），单位：万元
          */
         @NotNull(message = "节点金额(含税)不能为空")
         @DecimalMin(value = "0.000001", message = "节点金额(含税)必须大于0.000001")
-        @Schema(description = "节点金额（含税），必填，必须大于0.000001", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "节点金额（含税），单位：万元，必填，必须大于0.000001", requiredMode = Schema.RequiredMode.REQUIRED)
         private BigDecimal taxNodeAmount;
 
         /**
-         * 实际完成时间
-         */
-        @JsonFormat(pattern = "yyyy-MM-dd")
-        @Schema(description = "实际完成时间，格式 yyyy-MM-dd")
-        private LocalDate actualCompletionDate;
-
-        /**
-         * 确认人ID
-         */
-        @NotNull
-        @Schema(description = "确认人ID，必填", requiredMode = Schema.RequiredMode.REQUIRED)
-        private Long confirmUserId;
-
-        /**
-         * 变更原因
-         * <p>仅更新节点时生效；变更计划时间时必填（需求 §4.5.1.4 / F-CTR-10、F-CTR-11）</p>
-         */
-        @Size(max = 500, message = "变更原因长度不能超过500字符")
-        @Schema(description = "变更原因；变更计划时间时必填，最长500字")
-        private String changeReason;
-
-        /**
-         * 证明材料
-         * <p>仅更新节点时生效；收款节点变更计划时间时必填（需求 R23）</p>
+         * 附件
+         * <p>新增节点可选；编辑节点必填（无有效 fileUrl 视为未上传，保存会被拒绝）</p>
+         * <p>随节点信息整体覆盖：编辑时需带上原有附件一并提交，否则视为清空</p>
          */
         @Valid
-        @Schema(description = "证明材料；收款节点变更计划时间时必填")
-        private List<ProofFileDTO> proofFiles;
+        @Schema(description = "附件；新增非必填，编辑必填；元素含 fileName/fileUrl/fileSize")
+        private List<ProofFileDTO> attachments;
 
     }
 }

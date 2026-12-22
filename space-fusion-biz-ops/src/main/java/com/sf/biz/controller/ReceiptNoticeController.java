@@ -43,7 +43,10 @@ public class ReceiptNoticeController {
      * @return 到款通知单ID
      */
     @SatPermission(apiDesc = "保存到款通知单")
-    @Operation(summary = "保存到款通知单", description = "新增或修改到款通知单，返回到款通知单ID；合同必须为项目收款合同")
+    @Operation(summary = "保存到款通知单",
+            description = "新增或修改到款通知单，返回到款通知单ID；合同必须为项目收款合同；"
+                    + "市场部登记即视为已确认，保存成功后对应合同节点置为完成状态（已结清），"
+                    + "并回写节点累计已收款金额、实际完成时间与确认人")
     @PostMapping("/save")
     public CommonResponse<Long> save(@Valid @RequestBody ReceiptNoticeSaveDTO saveDTO) {
         log.info("保存到款通知单，ID：{}，合同ID：{}", saveDTO.getId(), saveDTO.getContractId());

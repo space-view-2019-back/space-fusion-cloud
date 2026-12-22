@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sf.biz.dao.mapper.BContractNodeReceiptMapper">
+
+    <!--
+        按节点批量聚合收款金额。
+
+        口径说明：
+        统计未删除（del_flag = 0）的全部收款单，含「待确认」（PENDING_CONFIRM）与「已确认」（CONFIRMED），
+        与「节点收款额度校验」口径一致——待确认单据同样占用节点可收款额度，
+        因此前端据此计算的剩余可收款金额与后端校验不会出现偏差。
+    -->
+    <select id="sumAmountByNodeIds" resultType="com.sf.biz.model.bo.ContractNodeReceiptAmountBO">
+        SELECT
+            x.contract_node_id                                   AS contract_node_id,
+            COALESCE(SUM(x.receipt_amount), 0)                   AS received_amount,
+            COALESCE(SUM(CASE WHEN x.confirm_status = 'PENDING_CONFIRM'
+                              THEN x.receipt_amount ELSE 0 END), 0) AS pending_amount
+        FROM b_contract_node_receipt x
+        WHERE x.del_flag = 0
+          AND x.contract_node_id IN
+        <foreach collection="nodeIds" item="nodeId" open="(" separator="," close=")">
+            #{nodeId}
+        </foreach>
+        GROUP BY x.contract_node_id
+    </select>
+
+    <!--
+        节点收款明细分页列表。
+
+        口径说明：
+        1. 一行 = 一张收款单（b_contract_node_receipt），含「待确认」与「已确认」两类，不做金额聚合；
+        2. 关联项目 / 合同 / 标的 / 节点信息用于前端展示与筛选，均为 LEFT JOIN，节点被删除不影响单据展示；
+        3. 数据范围：非管理员仅本人作为项目负责人的项目（bp.project_leader_id）。
+    -->
+    <select id="listReceiptPage" resultType="com.sf.biz.model.vo.contract.ContractNodeReceiptPageVO">
+        SELECT
+            r.id                          AS receipt_id,
+            r.contract_id                 AS contract_id,
+            bc.contract_name              AS contract_name,
+            r.contract_subject_id         AS contract_subject_id,
+            rcs.subject_content           AS subject_content,
+            r.contract_node_id            AS contract_node_id,
+            n.node_name                   AS node_name,
+            r.project_id                  AS project_id,
+            bp.project_name               AS project_name,
+            r.receipt_amount              AS receipt_amount,
+            r.receipt_date                AS receipt_date,
+            r.payer_unit                  AS payer_unit,
+            r.receipt_description         AS receipt_description,
+            r.source_type                 AS source_type,
+            r.confirm_status              AS confirm_status,
+            r.confirm_user_id             AS confirm_user_id,
+            r.confirm_time                AS confirm_time,
+            r.created_by                  AS created_by,
+            r.created_at                  AS created_at
+        FROM b_contract_node_receipt r
+        LEFT JOIN r_contracts_subject_nodes n ON n.id = r.contract_node_id AND n.del_flag = 0
+        LEFT JOIN r_contracts_subject rcs ON rcs.id = r.contract_subject_id AND rcs.del_flag = 0
+        LEFT JOIN b_contracts bc ON bc.id = r.contract_id AND bc.del_flag = 0
+        LEFT JOIN b_projects bp ON bp.id = r.project_id AND bp.del_flag = 0
+        <where>
+            r.del_flag = 0
+            <if test="contractId != null">
+                AND r.contract_id = #{contractId}
+            </if>
+            <if test="contractNodeId != null">
+                AND r.contract_node_id = #{contractNodeId}
+            </if>
+            <if test="projectId != null">
+                AND r.project_id = #{projectId}
+            </if>
+            <if test="nodeName != null and nodeName != ''">
+                AND n.node_name LIKE '%' || #{nodeName} || '%'
+            </if>
+            <if test="confirmStatus != null">
+                AND r.confirm_status = #{confirmStatus}
+            </if>
+            <if test="sourceType != null">
+                AND r.source_type = #{sourceType}
+            </if>
+            <if test="startDate != null">
+                AND r.receipt_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND r.receipt_date &lt;= #{endDate}
+            </if>
+            <!-- 非管理员数据范围：仅本人作为项目负责人的项目 -->
+            <if test="projectLeaderId != null">
+                AND bp.project_leader_id = #{projectLeaderId}
+            </if>
+        </where>
+        ORDER BY r.receipt_date DESC, r.id DESC
+    </select>
+
+</mapper>

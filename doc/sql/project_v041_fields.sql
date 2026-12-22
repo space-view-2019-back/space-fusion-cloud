@@ -29,31 +29,31 @@
 --   补充运行字段：项目类型 project_type（1=开拓项目 2=立项项目）
 --
 -- 说明：本脚本自包含、可重复执行。
+--
+-- 备份方式（2026-12-21 统一改造）：
+--   备份不再新建 public.b_projects_bak_YYYYMMDD 散表，改为调用统一快照函数，
+--   数据集中落在 bak_snapshot_header / bak_table_schema / bak_table_data 三张表。
+--   前置：先执行 doc/sql/db_backup_common.sql
 -- =============================================================================
 
 BEGIN;
 
 -- -----------------------------------------------------------------------------
--- ⓪ 删除废弃字段（R34 明确不保留）
---    先备份原值；若字段已删除则跳过备份
+-- ⓪ 全表快照（一次性覆盖本次改造涉及的全部列变更）
+--    同批次同表只快照一次；重复执行脚本不会重复写入
 -- -----------------------------------------------------------------------------
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-               WHERE table_schema = 'public' AND table_name = 'b_projects'
-                 AND column_name = 'project_abbreviation') THEN
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_projects_bak_20261110 AS
-                 SELECT id,
-                        project_number,
-                        project_abbreviation,
-                        creator_user_id,
-                        customer_name,
-                        development_cycle,
-                        project_background
-                 FROM public.b_projects';
+    IF EXISTS (SELECT 1 FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name = 'b_projects') THEN
+        PERFORM public.bak_snapshot('20261110_project_v041_fields', 'b_projects');
     END IF;
 END $$;
 
+-- -----------------------------------------------------------------------------
+-- ⓪① 删除废弃字段（R34 明确不保留）
+--    备份已由上方全表快照完成，此处不再单独备份
+-- -----------------------------------------------------------------------------
 ALTER TABLE public.b_projects
     DROP COLUMN IF EXISTS project_abbreviation,
     DROP COLUMN IF EXISTS creator_user_id,
@@ -80,20 +80,17 @@ BEGIN
         ALTER TABLE public.b_projects RENAME COLUMN funding_source TO funding_channel;
     END IF;
 
+    -- 以下三处列的删除，其原值已由 ⓪ 全表快照保留，无需再单独备份
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = 'public' AND table_name = 'b_projects'
                  AND column_name = 'project_attributes') THEN
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_projects_attr_bak_20261110 AS
-                 SELECT id, project_attributes FROM public.b_projects WHERE project_attributes IS NOT NULL';
         ALTER TABLE public.b_projects DROP COLUMN project_attributes;
     END IF;
 
-    -- 旧的 project_category 为型号类别（非 integer），备份后删除
+    -- 旧的 project_category 为型号类别（非 integer），直接删除
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = 'public' AND table_name = 'b_projects'
                  AND column_name = 'project_category' AND data_type <> 'integer') THEN
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_projects_category_bak_20261110 AS
-                 SELECT id, project_category FROM public.b_projects WHERE project_category IS NOT NULL';
         ALTER TABLE public.b_projects DROP COLUMN project_category;
     END IF;
 
@@ -101,8 +98,6 @@ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = 'public' AND table_name = 'b_projects'
                  AND column_name = 'model_category') THEN
-        EXECUTE 'CREATE TABLE IF NOT EXISTS public.b_projects_model_category_bak_20261110 AS
-                 SELECT id, model_category FROM public.b_projects WHERE model_category IS NOT NULL';
         ALTER TABLE public.b_projects DROP COLUMN model_category;
     END IF;
 END $$;
@@ -141,10 +136,28 @@ ALTER TABLE public.b_projects
 -- -----------------------------------------------------------------------------
 -- ③ 字段长度与 DTO 校验对齐
 -- -----------------------------------------------------------------------------
-ALTER TABLE public.b_projects
-    ALTER COLUMN project_name    TYPE varchar(200),
-    ALTER COLUMN project_number  TYPE varchar(100),
-    ALTER COLUMN funding_channel TYPE varchar(100);
+-- 列长度调整（列可能已被后续脚本删除，故逐列守卫，保证脚本可重复执行）
+-- -----------------------------------------------------------------------------
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'b_projects'
+                 AND column_name = 'project_name') THEN
+        ALTER TABLE public.b_projects ALTER COLUMN project_name TYPE varchar(200);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'b_projects'
+                 AND column_name = 'project_number') THEN
+        ALTER TABLE public.b_projects ALTER COLUMN project_number TYPE varchar(100);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'b_projects'
+                 AND column_name = 'funding_channel') THEN
+        ALTER TABLE public.b_projects ALTER COLUMN funding_channel TYPE varchar(100);
+    END IF;
+END $$;
 
 -- -----------------------------------------------------------------------------
 -- ④ 子表：#7 任务来源（多值）、#22 附件明细（多文件）
@@ -191,41 +204,41 @@ CREATE INDEX IF NOT EXISTS idx_r_projects_attachment_pid
 -- ⑤ 表 / 列注释（字段名与来源列均为 §4.4.3 表格原文）
 -- -----------------------------------------------------------------------------
 COMMENT ON TABLE  public.r_projects_task_source IS '项目任务来源（多值子表）';
-COMMENT ON COLUMN public.r_projects_task_source.project_id  IS '项目ID；必填，所属项目';
-COMMENT ON COLUMN public.r_projects_task_source.source_name IS '任务来源；必填，委托方或需求提出方单位名称，最长200字，支持选择已有单位或新增自定义单位';
-COMMENT ON COLUMN public.r_projects_task_source.sort_order  IS '排序号；非必填，按录入顺序升序，默认0';
+SELECT public.set_comment('r_projects_task_source', 'project_id', '项目ID；必填，所属项目');
+SELECT public.set_comment('r_projects_task_source', 'source_name', '任务来源；必填，委托方或需求提出方单位名称，最长200字，支持选择已有单位或新增自定义单位');
+SELECT public.set_comment('r_projects_task_source', 'sort_order', '排序号；非必填，按录入顺序升序，默认0');
 
 COMMENT ON TABLE  public.r_projects_attachment IS '项目附件明细（多文件子表）';
-COMMENT ON COLUMN public.r_projects_attachment.project_id     IS '项目ID；必填，所属项目';
-COMMENT ON COLUMN public.r_projects_attachment.project_number IS '项目编号；必填，保存时的项目编号快照，用于附件与项目编号关联留痕';
-COMMENT ON COLUMN public.r_projects_attachment.file_name      IS '文件名；非必填，最长255字';
-COMMENT ON COLUMN public.r_projects_attachment.file_url       IS '文件访问地址；必填，文件上传后返回的访问地址，最长1000字';
-COMMENT ON COLUMN public.r_projects_attachment.file_size      IS '文件大小（字节）；非必填';
-COMMENT ON COLUMN public.r_projects_attachment.sort_order     IS '排序号；非必填，按上传顺序升序，默认0';
+SELECT public.set_comment('r_projects_attachment', 'project_id', '项目ID；必填，所属项目');
+SELECT public.set_comment('r_projects_attachment', 'project_number', '项目编号；必填，保存时的项目编号快照，用于附件与项目编号关联留痕');
+SELECT public.set_comment('r_projects_attachment', 'file_name', '文件名；非必填，最长255字');
+SELECT public.set_comment('r_projects_attachment', 'file_url', '文件访问地址；必填，文件上传后返回的访问地址，最长1000字');
+SELECT public.set_comment('r_projects_attachment', 'file_size', '文件大小（字节）；非必填');
+SELECT public.set_comment('r_projects_attachment', 'sort_order', '排序号；非必填，按上传顺序升序，默认0');
 
-COMMENT ON COLUMN public.b_projects.creation_date            IS '日期；必填，单据或立项记录的填报日期，默认当天可修改，用于检索与归集口径';
-COMMENT ON COLUMN public.b_projects.project_name             IS '项目名称；必填，项目全称，用于立项与合同对应，最长200字';
-COMMENT ON COLUMN public.b_projects.project_number           IS '项目编号；必填，全系统唯一，作为财经侧项目对照键，最长100字';
-COMMENT ON COLUMN public.b_projects.business_type            IS '业务类型；必填，按公司业务分类归口（领域与属性组合）；枚举：1-航天技术应用-民品';
-COMMENT ON COLUMN public.b_projects.project_type_attr        IS '项目类型属性；必填，项目性质分类，与项目类型（开拓项目/立项项目）为不同维度；枚举：1-其他，2-研发，3-技改';
-COMMENT ON COLUMN public.b_projects.establishment_basis      IS '立项依据；必填，项目立项所依据的合同、批复或任务书，最长500字，可关联附件';
-COMMENT ON COLUMN public.b_projects.undertaking_unit         IS '承研单位；必填，实际承担研制任务的单位，最长200字';
-COMMENT ON COLUMN public.b_projects.project_leader_id        IS '项目负责人；必填，项目第一责任人，创建项目时绑定，用于审批节点解析、看板与数据范围';
-COMMENT ON COLUMN public.b_projects.funding_channel          IS '经费渠道；必填，经费的出资方向或渠道，最长100字，可与任务来源并存';
-COMMENT ON COLUMN public.b_projects.budget_estimate          IS '经费概算（万元）；必填，项目立项批准的预算总额，≥0，精度2位小数';
-COMMENT ON COLUMN public.b_projects.estimated_total_cost     IS '预计总成本（万元）；必填，测算的项目总成本，≥0，精度2位小数';
-COMMENT ON COLUMN public.b_projects.reserved_cost            IS '预留费用（万元）；必填，概算与成本的差额，作为风险及机动预留，默认按经费概算-预计总成本计算，允许人工修正';
-COMMENT ON COLUMN public.b_projects.reserved_cost_calc       IS '预留费用（万元）系统计算值；系统写入，不参与人工修正，与修正值并存留痕';
-COMMENT ON COLUMN public.b_projects.dev_start_date           IS '研制开始时间；必填，研制工作正式启动日期，须小于等于研制结束时间';
-COMMENT ON COLUMN public.b_projects.dev_end_date             IS '研制结束时间；必填，研制工作计划完成日期，须大于等于研制开始时间';
-COMMENT ON COLUMN public.b_projects.dev_duration_days        IS '时长（天）；必填，研制周期自然天数，默认按研制结束时间-研制开始时间计算（含首尾两日），允许人工修正';
-COMMENT ON COLUMN public.b_projects.dev_duration_days_calc   IS '时长（天）系统计算值；系统写入，不参与人工修正，与修正值并存留痕';
-COMMENT ON COLUMN public.b_projects.deliverables             IS '交付物；必填，需向委托方交付的成果或服务，最长500字';
-COMMENT ON COLUMN public.b_projects.start_time               IS '项目启动时间；非必填，项目实际开工或执行启动日期，默认取研制开始时间';
-COMMENT ON COLUMN public.b_projects.project_category         IS '项目类别；必填，合同或业务性质分类；枚举：1-技术服务，2-产品销售';
-COMMENT ON COLUMN public.b_projects.schedule_plan            IS '进度安排；非必填，关键交付节点与质量保障约定，最长1000字';
-COMMENT ON COLUMN public.b_projects.other_notes              IS '其他需要说明的事项；非必填，特殊约定、风险提示等补充说明，最长1000字';
-COMMENT ON COLUMN public.b_projects.project_type             IS '项目类型；必填，决定是否可编制项目预算与默认立项审批链终审人；枚举：1-开拓项目，2-立项项目';
+SELECT public.set_comment('b_projects', 'creation_date', '日期；必填，单据或立项记录的填报日期，默认当天可修改，用于检索与归集口径');
+SELECT public.set_comment('b_projects', 'project_name', '项目名称；必填，项目全称，用于立项与合同对应，最长200字');
+SELECT public.set_comment('b_projects', 'project_number', '项目编号；必填，全系统唯一，作为财经侧项目对照键，最长100字');
+SELECT public.set_comment('b_projects', 'business_type', '业务类型；必填，按公司业务分类归口（领域与属性组合）；枚举：1-航天技术应用-民品');
+SELECT public.set_comment('b_projects', 'project_type_attr', '项目类型属性；必填，项目性质分类，与项目类型（开拓项目/立项项目）为不同维度；枚举：1-其他，2-研发，3-技改');
+SELECT public.set_comment('b_projects', 'establishment_basis', '立项依据；必填，项目立项所依据的合同、批复或任务书，最长500字，可关联附件');
+SELECT public.set_comment('b_projects', 'undertaking_unit', '承研单位；必填，实际承担研制任务的单位，最长200字');
+SELECT public.set_comment('b_projects', 'project_leader_id', '项目负责人；必填，项目第一责任人，创建项目时绑定，用于审批节点解析、看板与数据范围');
+SELECT public.set_comment('b_projects', 'funding_channel', '经费渠道；必填，经费的出资方向或渠道，最长100字，可与任务来源并存');
+SELECT public.set_comment('b_projects', 'budget_estimate', '经费概算（万元）；必填，项目立项批准的预算总额，≥0，精度2位小数');
+SELECT public.set_comment('b_projects', 'estimated_total_cost', '预计总成本（万元）；必填，测算的项目总成本，≥0，精度2位小数');
+SELECT public.set_comment('b_projects', 'reserved_cost', '预留费用（万元）；必填，概算与成本的差额，作为风险及机动预留，默认按经费概算-预计总成本计算，允许人工修正');
+SELECT public.set_comment('b_projects', 'reserved_cost_calc', '预留费用（万元）系统计算值；系统写入，不参与人工修正，与修正值并存留痕');
+SELECT public.set_comment('b_projects', 'dev_start_date', '研制开始时间；必填，研制工作正式启动日期，须小于等于研制结束时间');
+SELECT public.set_comment('b_projects', 'dev_end_date', '研制结束时间；必填，研制工作计划完成日期，须大于等于研制开始时间');
+SELECT public.set_comment('b_projects', 'dev_duration_days', '时长（天）；必填，研制周期自然天数，默认按研制结束时间-研制开始时间计算（含首尾两日），允许人工修正');
+SELECT public.set_comment('b_projects', 'dev_duration_days_calc', '时长（天）系统计算值；系统写入，不参与人工修正，与修正值并存留痕');
+SELECT public.set_comment('b_projects', 'deliverables', '交付物；必填，需向委托方交付的成果或服务，最长500字');
+SELECT public.set_comment('b_projects', 'start_time', '项目启动时间；非必填，项目实际开工或执行启动日期，默认取研制开始时间');
+SELECT public.set_comment('b_projects', 'project_category', '项目类别；必填，合同或业务性质分类；枚举：1-技术服务，2-产品销售');
+SELECT public.set_comment('b_projects', 'schedule_plan', '进度安排；非必填，关键交付节点与质量保障约定，最长1000字');
+SELECT public.set_comment('b_projects', 'other_notes', '其他需要说明的事项；非必填，特殊约定、风险提示等补充说明，最长1000字');
+SELECT public.set_comment('b_projects', 'project_type', '项目类型；必填，决定是否可编制项目预算与默认立项审批链终审人；枚举：1-开拓项目，2-立项项目');
 
 COMMIT;
 
@@ -240,6 +253,12 @@ COMMIT;
 
 -- =============================================================================
 -- 回滚参考
+--   备份数据集中在 bak_table_data / bak_table_schema，批次号 20261110_project_v041_fields。
+--   ① 按结构快照恢复被 DROP 的列：
+--      SELECT schema_snapshot FROM public.bak_table_schema
+--       WHERE bak_id = '20261110_project_v041_fields' AND table_name = 'b_projects';
+--   ② 回填数据（生成 INSERT 语句，人工确认后执行）：
+--      SELECT public.bak_gen_restore_sql('20261110_project_v041_fields', 'b_projects');
 -- =============================================================================
 -- DROP TABLE IF EXISTS public.r_projects_task_source;
 -- DROP TABLE IF EXISTS public.r_projects_attachment;
@@ -260,10 +279,14 @@ COMMIT;
 --     DROP COLUMN IF EXISTS schedule_plan;
 -- ALTER TABLE public.b_projects ADD COLUMN project_attributes text;
 -- ALTER TABLE public.b_projects RENAME COLUMN funding_channel TO funding_source;
--- 原型号类别列（varchar）可按备份表恢复
+-- 原型号类别列（varchar）可按备份数据恢复
 -- ALTER TABLE public.b_projects ADD COLUMN project_category varchar(20);
 -- UPDATE public.b_projects p SET project_category = b.project_category
---     FROM public.b_projects_category_bak_20261110 b WHERE b.id = p.id;
+--     FROM public.bak_table_data b
+--    WHERE b.bak_id = '20261110_project_v041_fields'
+--      AND b.table_name = 'b_projects'
+--      AND b.row_data ? 'project_category'
+--      AND b.row_data ->> 'id' = p.id::text;
 -- ALTER TABLE public.b_projects
 --     ADD COLUMN project_abbreviation varchar(100),
 --     ADD COLUMN creator_user_id      varchar(100),
@@ -279,7 +302,7 @@ COMMIT;
 --       项目类别（project_category）改为字典维护，后端以 String 接收，存 d_custom_dict.value；
 --       项目类型（project_type：开拓/立项）仍为业务枚举，保持 integer 不动。
 -- 说明：本段为在原脚本之后追加的增量脚本，可单独执行；重复执行无副作用。
---       注意：不要整篇重跑本文件 —— 上方 ① 中「旧 project_category 非 integer 即备份删除」
+--       注意：不要整篇重跑本文件 —— 上方 ① 中「旧 project_category 非 integer 即删除」
 --       的判定会把本段改造后的 varchar 列连同数据一并删除。
 -- =============================================================================
 BEGIN;
@@ -289,9 +312,9 @@ ALTER TABLE public.b_projects
     ALTER COLUMN project_type_attr TYPE varchar(100) USING project_type_attr::text,
     ALTER COLUMN project_category  TYPE varchar(100) USING project_category::text;
 
-COMMENT ON COLUMN public.b_projects.business_type     IS '业务类型；必填，按公司业务分类归口（领域与属性组合）；存字典值 d_custom_dict.value';
-COMMENT ON COLUMN public.b_projects.project_type_attr IS '项目类型属性；必填，项目性质分类，与项目类型（开拓项目/立项项目）为不同维度；存字典值 d_custom_dict.value';
-COMMENT ON COLUMN public.b_projects.project_category  IS '项目类别；必填，合同或业务性质分类；存字典值 d_custom_dict.value';
+SELECT public.set_comment('b_projects', 'business_type', '业务类型；必填，按公司业务分类归口（领域与属性组合）；存字典值 d_custom_dict.value');
+SELECT public.set_comment('b_projects', 'project_type_attr', '项目类型属性；必填，项目性质分类，与项目类型（开拓项目/立项项目）为不同维度；存字典值 d_custom_dict.value');
+SELECT public.set_comment('b_projects', 'project_category', '项目类别；必填，合同或业务性质分类；存字典值 d_custom_dict.value');
 
 COMMIT;
 
@@ -346,8 +369,8 @@ COMMIT;
 --       实体 BProjects.projectCategory 及 ProjectCreateDTO / ProjectPageQueryDTO /
 --       ProjectVO / ProjectPageVO、BProjectsMapper.listPage 查询条件已同步移除。
 -- 说明：本段为增量脚本，可单独执行；重复执行无副作用。
---       如需保留存量数据，请先备份：CREATE TABLE b_projects_category_bak AS
---       SELECT id, project_category FROM public.b_projects;
+--       如需保留存量数据，先调用统一快照函数（数据集中落在 bak_* 表）：
+--         SELECT public.bak_snapshot('20261119_project_category_drop', 'b_projects');
 -- =============================================================================
 BEGIN;
 
@@ -357,7 +380,13 @@ ALTER TABLE public.b_projects
 COMMIT;
 
 -- -----------------------------------------------------------------------------
--- 增补回滚参考（仅恢复列结构，历史数据需从备份表回填）
+-- 增补回滚参考（仅恢复列结构，历史数据需从备份数据回填）
 -- -----------------------------------------------------------------------------
 -- ALTER TABLE public.b_projects ADD COLUMN IF NOT EXISTS project_category varchar(100);
+-- UPDATE public.b_projects p SET project_category = b.row_data ->> 'project_category'
+--     FROM public.bak_table_data b
+--    WHERE b.bak_id = '20261119_project_category_drop'
+--      AND b.table_name = 'b_projects'
+--      AND b.row_data ? 'project_category'
+--      AND b.row_data ->> 'id' = p.id::text;
 

@@ -13,6 +13,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.sf.biz.model.bo.DiffJsonData;
+import com.sf.biz.model.enums.ProjectCodeRule;
+import com.sf.biz.model.enums.ProjectProductCategoryEnum;
+import com.sf.biz.model.enums.ProjectStatusEnum;
 import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.core.model.enums.DeleteFlagEnum;
 import lombok.*;
@@ -21,6 +24,15 @@ import lombok.experimental.Accessors;
 /**
  * <p>
  * 项目信息主表
+ * </p>
+ * <p>
+ * 字段集（V0.5）：项目名称、项目类型、项目分类、用户、项目代号、项目负责人、用户初步诉求；
+ * 运行字段：项目类型、审计列、流程列。
+ * </p>
+ * <p>
+ * 本表同时承载「项目」与「在研项目」两种形态：{@code projectType = 2}（签约转化）即在研项目，
+ * 在研专属字段为合同总额、是否签署合同、交付时间、直接/人工/间接支出上限额、目标利润，
+ * 以及已收款、到期未收款与直接/人工/间接实际支出额。
  * </p>
  *
  * @author Wh
@@ -44,139 +56,145 @@ public class BProjects implements Serializable {
     private Long id;
 
     /**
-     * 日期
-     * <p>必填；单据或立项记录的填报日期，默认当天，可修改；用于检索与归集口径</p>
-     */
-    private LocalDate creationDate;
-
-    /**
      * 项目名称
-     * <p>必填；项目全称，用于立项与合同对应，最长 200 字</p>
+     * <p>必填；项目全称，最长 200 字，全系统唯一</p>
      */
     private String projectName;
 
     /**
-     * 项目编号
-     * <p>必填；项目唯一编号，全系统唯一；作为财经侧项目对照键，最长 100 字</p>
+     * 项目代号
+     * <p>由系统按 {@link ProjectCodeRule} 自动生成：前缀+2位年份+3位顺序号，如 XH21015；创建后不可修改</p>
      */
     private String projectNumber;
 
     /**
-     * 业务类型
-     * <p>必填；按公司业务分类归口（领域与属性组合）</p>
-     * <p>存字典值（d_custom_dict.value）</p>
+     * 项目类型
+     * <p>必填；枚举：1-型号 2-单机产品销售 3-协外 4-预先研究 5-自主研发；决定项目代号的生成规则</p>
      */
-    private String businessType;
+    private ProjectCodeRule projectCategory;
 
     /**
-     * 项目类型属性
-     * <p>必填；项目性质分类，与「项目类型」（开拓项目/立项项目）为不同维度</p>
-     * <p>存字典值（d_custom_dict.value）</p>
+     * 项目分类
+     * <p>必填；枚举：1-整星/平台 2-单机产品/软件 3-地面设备/服务；
+     * 与「项目类型」相互独立：项目类型决定项目代号的生成规则，项目分类标记产品线</p>
      */
-    private String projectTypeAttr;
+    private ProjectProductCategoryEnum productCategory;
 
     /**
-     * 立项依据
-     * <p>必填；项目立项所依据的合同、批复或任务书，最长 500 字；可关联附件</p>
+     * 用户
+     * <p>必填；委托方/客户单位名称，最长 200 字</p>
      */
-    private String establishmentBasis;
-
-    /**
-     * 承研单位
-     * <p>必填；实际承担研制任务的单位，最长 200 字</p>
-     */
-    private String undertakingUnit;
+    @TableField("undertaking_unit")
+    private String userName;
 
     /**
      * 项目负责人
-     * <p>必填；项目第一责任人，创建项目时绑定；用于审批节点解析、看板与数据范围</p>
+     * <p>必填；人员ID，项目第一责任人，用于审批节点解析、看板与数据范围</p>
      */
     private Long projectLeaderId;
 
     /**
-     * 经费渠道
-     * <p>必填；经费的出资方向或渠道，最长 100 字；可与「任务来源」并存</p>
+     * 责任部门
+     * <p>必填；部门ID，对应 basic 模块 b_dept 主数据</p>
      */
-    private String fundingChannel;
+    private Long responsibleDeptId;
 
     /**
-     * 经费概算（万元）
-     * <p>必填；项目立项批准的预算总额，≥0，精度 2 位小数；立项项目作为预算编制的校验参照</p>
+     * 用户初步诉求
+     * <p>非必填；客户提出的原始需求描述，最长 1000 字</p>
      */
-    private BigDecimal budgetEstimate;
-
-    /**
-     * 预计总成本（万元）
-     * <p>必填；测算的项目总成本，≥0，精度 2 位小数</p>
-     */
-    private BigDecimal estimatedTotalCost;
-
-    /**
-     * 预留费用（万元）
-     * <p>必填；概算与成本的差额，作为风险及机动预留；默认按「经费概算 − 预计总成本」计算，允许人工修正</p>
-     */
-    private BigDecimal reservedCost;
-
-    /**
-     * 预留费用（万元）系统计算值
-     * <p>系统写入，不参与人工修正；与 {@link #reservedCost} 并存留痕</p>
-     */
-    private BigDecimal reservedCostCalc;
-
-    /**
-     * 研制开始时间
-     * <p>必填；研制工作正式启动日期，须 ≤ 研制结束时间</p>
-     */
-    private LocalDate devStartDate;
-
-    /**
-     * 研制结束时间
-     * <p>必填；研制工作计划完成日期，须 ≥ 研制开始时间</p>
-     */
-    private LocalDate devEndDate;
-
-    /**
-     * 时长（天）
-     * <p>必填；研制周期自然天数，默认按「研制结束时间 − 研制开始时间」计算（含首尾两日），允许人工修正</p>
-     */
-    private Integer devDurationDays;
-
-    /**
-     * 时长（天）系统计算值
-     * <p>系统写入，不参与人工修正；与 {@link #devDurationDays} 并存留痕</p>
-     */
-    private Integer devDurationDaysCalc;
-
-    /**
-     * 交付物
-     * <p>必填；需向委托方交付的成果或服务，最长 500 字</p>
-     */
-    private String deliverables;
-
-    /**
-     * 项目启动时间
-     * <p>非必填；项目实际开工或执行启动日期，默认取研制开始时间，可修改</p>
-     */
-    private LocalDate startTime;
-
-    /**
-     * 进度安排
-     * <p>非必填；关键交付节点与质量保障约定，最长 1000 字</p>
-     */
-    private String schedulePlan;
-
-    /**
-     * 其他需要说明的事项
-     * <p>非必填；特殊约定、风险提示等补充说明，最长 1000 字</p>
-     */
-    private String otherNotes;
+    @TableField("user_initial_demand")
+    private String userInitialDemand;
 
     /**
      * 项目类型
-     * <p>必填；决定是否可编制项目预算、默认立项审批链终审人与看板统计分类</p>
-     * <p>枚举：1-开拓项目，2-立项项目</p>
+     * <p>必填；枚举：1-开拓项目，2-立项项目</p>
      */
     private ProjectTypeEnum projectType;
+
+    /**
+     * 项目状态
+     * <p>枚举：1-推进中 2-转订单 3-关闭；创建时初始化为「推进中」</p>
+     */
+    private ProjectStatusEnum projectStatus;
+
+    /**
+     * 转订单金额（万元）
+     * <p>非必填；创建时为空，状态流转为「转订单」时写入</p>
+     */
+    private BigDecimal orderAmount;
+
+    /**
+     * 合同总额（万元）
+     * <p>在研项目字段；非必填；为空表示未填写</p>
+     */
+    private BigDecimal contractAmount;
+
+    /**
+     * 是否签署合同
+     * <p>在研项目字段；非必填；true-是，false-否</p>
+     */
+    private Boolean signedContract;
+
+    /**
+     * 交付时间
+     * <p>在研项目字段；非必填</p>
+     */
+    private LocalDate deliveryDate;
+
+    /**
+     * 直接成本支出上限额（万元）
+     * <p>在研项目字段；非必填；为空表示不设上限</p>
+     */
+    private BigDecimal directCostLimit;
+
+    /**
+     * 人工支出上限额（万元）
+     * <p>在研项目字段；非必填；为空表示不设上限</p>
+     */
+    private BigDecimal laborCostLimit;
+
+    /**
+     * 间接分摊支出上限额（万元）
+     * <p>在研项目字段；非必填；为空表示不设上限</p>
+     */
+    private BigDecimal indirectAllocationLimit;
+
+    /**
+     * 目标利润（万元）
+     * <p>在研项目字段；非必填</p>
+     */
+    private BigDecimal targetProfit;
+
+    /**
+     * 已收款（万元）
+     * <p>在研项目字段；非必填；为空表示未填写</p>
+     */
+    private BigDecimal receivedAmount;
+
+    /**
+     * 到期未收款（万元）
+     * <p>在研项目字段；非必填；为空表示未填写</p>
+     */
+    private BigDecimal dueUnreceivedAmount;
+
+    /**
+     * 直接成本支出（万元）
+     * <p>在研项目字段；非必填；实际发生额，为空表示未填写</p>
+     */
+    private BigDecimal directCostAmount;
+
+    /**
+     * 人工支出（万元）
+     * <p>在研项目字段；非必填；实际发生额，为空表示未填写</p>
+     */
+    private BigDecimal laborCostAmount;
+
+    /**
+     * 间接分摊支出（万元）
+     * <p>在研项目字段；非必填；实际发生额，为空表示未填写</p>
+     */
+    private BigDecimal indirectAllocationAmount;
 
     /**
      * 创建时间

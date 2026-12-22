@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.sf.biz.model.dto.contract.*;
 import com.sf.biz.model.entity.BContracts;
+import com.sf.biz.model.vo.contract.ContractNodeFundPageVO;
+import com.sf.biz.model.vo.contract.ContractNodePageVO;
 import com.sf.biz.model.vo.contract.ContractVO;
 import com.sf.core.model.bo.CommonResponse;
 import jakarta.validation.Valid;
@@ -78,6 +80,34 @@ public interface IBContractsService extends IService<BContracts> {
      * @return 节点详情VO
      */
     ContractVO.ContractSubjectNodeVO getContractNodeDetail(Long nodeId);
+
+    /**
+     * 分页查询合同节点列表（含项目负责人）
+     * <p>
+     * 数据范围：管理人员（超管 / 本模块管理员）可查全部节点；
+     * 普通用户仅可查「项目负责人是自己」的项目下的合同节点。
+     * </p>
+     *
+     * @param page 查询条件（含分页参数）
+     * @return 分页结果
+     */
+    Page<ContractNodePageVO> listContractNodePage(ContractNodePageQueryDTO page);
+
+    /**
+     * 分页查询已收款 / 已付款合同节点列表（节点维度）
+     * <p>
+     * 收款口径：节点收款单中「已确认」的单据（市场部登记 + 负责人请款确认），年份按收款日期筛选；
+     * 付款口径：节点付款单中「已确认」的单据（登记即已确认 + 负责人发起付款确认），年份按付款日期筛选。
+     * </p>
+     * <p>
+     * 数据范围：管理人员（超管 / 本模块管理员）可查全部节点；
+     * 普通用户仅可查「项目负责人是自己」的项目下的合同节点。
+     * </p>
+     *
+     * @param query 查询条件（含分页参数、合同类型、年份）
+     * @return 分页结果
+     */
+    Page<ContractNodeFundPageVO> listContractNodeFundPage(ContractNodeFundPageQueryDTO query);
 
 
     /**

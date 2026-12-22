@@ -7,24 +7,38 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.sf.biz.dao.mapper.BContractsMapper;
+import com.sf.biz.dao.mapper.BContractNodeReceiptMapper;
+import com.sf.biz.dao.mapper.BAppropriationRequestMapper;
+import com.sf.biz.dao.mapper.RContractSubjectNodesMapper;
+import com.sf.biz.model.bo.ContractNodeHistoryBO;
+import com.sf.biz.model.bo.ContractNodePaymentAmountBO;
+import com.sf.biz.model.bo.ContractNodeReceiptAmountBO;
 import com.sf.biz.model.dto.contract.*;
 import com.sf.biz.model.entity.*;
 import com.sf.biz.model.enums.ContractNatureEnum;
 import com.sf.biz.model.enums.ContractNodeStatusEnum;
+import com.sf.biz.model.vo.contract.ContractNodeFundPageVO;
+import com.sf.biz.model.vo.contract.ContractNodePageVO;
 import com.sf.biz.model.vo.contract.ContractVO;
 import com.sf.biz.service.*;
+import com.sf.biz.service.feign.SpaceFusionBasicFeignService;
 import com.sf.biz.util.CalcUtil;
+import com.sf.biz.util.ServiceUtil;
 import com.sf.core.exception.InvalidParamException;
 import com.sf.core.model.bo.CommonResponse;
 import com.sf.core.model.enums.DeleteFlagEnum;
+import com.sf.core.model.vo.user.UserBasicInfoVo;
 import com.sf.core.utils.EntityValidateUtil;
 import com.sf.core.utils.JacksonUtil;
+import com.sf.core.utils.StrUtil;
+import com.sf.core.utils.auth.SpaceFusionStpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,6 +58,11 @@ import java.util.stream.Collectors;
 @Service
 public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContracts> implements IBContractsService {
 
+    /**
+     * 节点历史版本最大保留条数，超出丢弃最旧版本
+     */
+    private static final int NODE_HISTORY_MAX_SIZE = 20;
+
     @Autowired
     private IBDingProcessInstancesService dingProcessInstancesService;
 
@@ -52,6 +71,18 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
 
     @Autowired
     private BContractsMapper contractsMapper;
+
+    @Autowired
+    private RContractSubjectNodesMapper contractSubjectNodesMapper;
+
+    @Autowired
+    private BContractNodeReceiptMapper contractNodeReceiptMapper;
+
+    @Autowired
+    private BAppropriationRequestMapper appropriationRequestMapper;
+
+    @Autowired
+    private SpaceFusionBasicFeignService spaceFusionBasicFeignService;
 
     @Autowired
     private IRContractsSubjectNodesService contractsSubjectNodesService;
@@ -138,6 +169,7 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
                 }
                 contractsSubjectNodes.setContractId(contract.getId());
                 contractsSubjectNodes.setContractSubjectId(contractsSubject.getId());
+                contractsSubjectNodes.setAttachmentInfo(toAttachmentJson(normalizeAttachments(subItem.getAttachments())));
                 saveContractsSubjectNodeList.add(contractsSubjectNodes);
                 contractsSubjectNodesService.calculateNodeStatusInternal(contractsSubjectNodes, contract.getContractNature());
             });
@@ -177,7 +209,10 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
     public Page<ContractVO> listPage(ContractPageQueryDTO page) {
         Page<ContractVO> resultPage = contractsMapper.listPage(page);
         if (CollectionUtil.isNotEmpty(resultPage.getRecords())) {
-            Map<Long, String> projectMap = projectsService.list().stream().collect(Collectors.toMap(BProjects::getId, BProjects::getProjectName));
+            Map<Long, BProjects> projectMap = projectsService.list().stream()
+                    .collect(Collectors.toMap(BProjects::getId, Function.identity()));
+            // 部门名称映射，失败时降级为空集合（不影响合同主数据返回）
+            Map<Long, String> deptMap = getDeptMap();
             // 收集所有合同ID
             List<Long> contractIds = resultPage.getRecords().stream()
                     .map(ContractVO::getId)
@@ -208,7 +243,8 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
                         .sorted(Comparator.comparing(RContractsSubject::getSubjectContent))
                         .map(subject -> {
                                     ContractVO.ContractSubjectVO contractSubjectVO = BeanUtil.copyProperties(subject, ContractVO.ContractSubjectVO.class);
-                                    contractSubjectVO.setProjectName(projectMap.get(contractSubjectVO.getProjectId()));
+                                    BProjects project = projectMap.get(contractSubjectVO.getProjectId());
+                                    contractSubjectVO.setProjectName(Objects.isNull(project) ? null : project.getProjectName());
                                     contract.addTaxRate(contractSubjectVO.getTaxRate());
                                     contract.addProjectName(contractSubjectVO.getProjectName());
                                     contractSubjectVO.setAmount(CalcUtil.calculateTax(contractSubjectVO.getTaxAmount(), contractSubjectVO.getTaxRate()));
@@ -237,6 +273,29 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
                 } else {
                     contract.setAccumulatedRatio(new BigDecimal(0));
                 }
+                // 汇总项目编号与所属部门（取合同标的关联项目的责任部门）
+                Set<String> projectNumbers = new LinkedHashSet<>();
+                Set<Long> deptIdList = new LinkedHashSet<>();
+                Set<String> deptNames = new LinkedHashSet<>();
+                subjectList.forEach(contractSubject -> {
+                    BProjects project = projectMap.get(contractSubject.getProjectId());
+                    if (Objects.isNull(project)) {
+                        return;
+                    }
+                    if (StrUtil.isNotBlank(project.getProjectNumber())) {
+                        projectNumbers.add(project.getProjectNumber());
+                    }
+                    if (Objects.nonNull(project.getResponsibleDeptId())) {
+                        deptIdList.add(project.getResponsibleDeptId());
+                        String deptName = deptMap.get(project.getResponsibleDeptId());
+                        if (StrUtil.isNotBlank(deptName)) {
+                            deptNames.add(deptName);
+                        }
+                    }
+                });
+                contract.setProjectNumbers(new ArrayList<>(projectNumbers));
+                contract.setDeptIdList(new ArrayList<>(deptIdList));
+                contract.setDeptNames(new ArrayList<>(deptNames));
                 contract.setSubjectList(subjectList);
                 contract.setTaxValidNodeAmount(CalcUtil.saveScale6(subjectList.stream().map(ContractVO.ContractSubjectVO::getTaxValidNodeAmount).toList()));
             });
@@ -289,18 +348,41 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
 
         RContractsSubjectNodes contractsSubjectNodes = BeanUtil.copyProperties(contractNodeSaveDTO, RContractsSubjectNodes.class);
         if (!isAdd) {
+            // 保留服务端维护的字段：节点表单不包含这些字段，编辑时若不回填会被清空
+            // （发票信息、确认收款金额、实际完成时间、节点状态、确认人、钉钉绑定统计、历史版本等）
+            contractsSubjectNodes.setInvoiceTotal(beforeNode.getInvoiceTotal());
+            contractsSubjectNodes.setCompleteNodeInvoice(beforeNode.getCompleteNodeInvoice());
+            contractsSubjectNodes.setActualCompletionDate(beforeNode.getActualCompletionDate());
+            contractsSubjectNodes.setTaxValidNodeAmount(beforeNode.getTaxValidNodeAmount());
+            contractsSubjectNodes.setPaymentDate(beforeNode.getPaymentDate());
+            contractsSubjectNodes.setPaymentInfo(beforeNode.getPaymentInfo());
+            contractsSubjectNodes.setNodeStatus(beforeNode.getNodeStatus());
+            contractsSubjectNodes.setDingCount(beforeNode.getDingCount());
+            contractsSubjectNodes.setConfirmUserId(beforeNode.getConfirmUserId());
+            contractsSubjectNodes.setHistoryInfo(beforeNode.getHistoryInfo());
             contractsSubjectNodes.pushUpdatedInfo(currentUserId);
         } else {
             contractsSubjectNodes.pushCreatedInfo(currentUserId);
         }
         contractsSubjectNodes.setContractId(contracts.getId());
 
+        // 附件：新增可选，编辑必填（无有效 fileUrl 视为未上传）
+        List<ProofFileDTO> attachments = normalizeAttachments(contractNodeSaveDTO.getAttachments());
+        if (!isAdd && CollectionUtil.isEmpty(attachments)) {
+            throw new InvalidParamException("编辑合同节点必须上传附件");
+        }
+        contractsSubjectNodes.setAttachmentInfo(toAttachmentJson(attachments));
+
+        // 历史版本：编辑且确有变更时，把「变更前」的节点信息追加为一条历史版本
+        if (!isAdd && hasNodeChanged(beforeNode, contractNodeSaveDTO, attachments)) {
+            contractsSubjectNodes.setHistoryInfo(appendHistory(beforeNode, currentUserId));
+        }
+
         contractsSubjectNodesService.calculateNodeStatusInternal(contractsSubjectNodes, contracts);
 
         Boolean saved = contractsSubjectNodesService.saveOrUpdate(contractsSubjectNodes);
 
-        // 节点变更留痕（需求 §4.5.1.4 / F-CTR-12）：新增节点不记录；
-        // 计划时间变更时校验变更原因（收款节点另校验证明材料必填），校验不通过整体回滚
+        // 节点变更留痕（需求 §4.5.1.4 / F-CTR-12）：新增节点不记录，有实际差异时才记录
         if (!isAdd) {
             contractNodeChangeRecordService.recordNodeChange(beforeNode, contractNodeSaveDTO, contracts, currentUserId);
         }
@@ -325,13 +407,310 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         return transNodeVo(node);
     }
 
+    @Override
+    public Page<ContractNodePageVO> listContractNodePage(ContractNodePageQueryDTO page) {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        // 数据范围：管理人员查全部；普通用户仅查本人作为项目负责人的项目下的节点
+        boolean manager = !SpaceFusionStpUtil.isCommonUser();
+        page.setProjectLeaderId(manager ? null : loginId);
+        log.info("分页查询合同节点列表，登录人：{}，管理人员：{}", loginId, manager);
+
+        Page<ContractNodePageVO> result = contractSubjectNodesMapper.listPage(page);
+        if (Objects.isNull(result) || CollectionUtil.isEmpty(result.getRecords())) {
+            return result;
+        }
+
+        // 附件解析 + 逾期标记
+        LocalDateTime now = LocalDateTime.now();
+        result.getRecords().forEach(item -> {
+            List<ProofFileDTO> attachments = JacksonUtil.jsonToList(item.getAttachmentInfo(), ProofFileDTO.class);
+            item.setAttachments(CollectionUtil.isEmpty(attachments) ? Collections.emptyList() : attachments);
+            item.setAttachmentInfo(null);
+            // 计划时间为空视为无截止时间，不算逾期
+            item.setOverdue(item.getPlannedDate() != null
+                    && now.isAfter(item.getPlannedDate().atTime(18, 0)));
+        });
+
+        // 收款金额回填（含待确认占用），保证前端「剩余可收款」与后端额度校验口径一致
+        fillReceiptAmount(result.getRecords());
+
+        // 付款金额回填（含待确认占用），保证前端「剩余可付款」与后端额度校验口径一致
+        fillPaymentAmount(result.getRecords());
+
+        // 项目负责人姓名回填
+        Set<Long> leaderIds = result.getRecords().stream()
+                .map(ContractNodePageVO::getProjectLeaderId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (CollectionUtil.isNotEmpty(leaderIds)) {
+            Map<Long, UserBasicInfoVo> userMap = getUserBasicInfoMap();
+            result.getRecords().forEach(item -> {
+                if (Objects.isNull(item.getProjectLeaderId())) {
+                    return;
+                }
+                UserBasicInfoVo leader = userMap.get(item.getProjectLeaderId());
+                if (Objects.nonNull(leader)) {
+                    item.setProjectLeaderName(leader.getNickname());
+                }
+            });
+        }
+        return result;
+    }
+
+    /**
+     * 回填节点收款金额（累计已收款 / 待确认收款 / 剩余可收款）
+     * <p>
+     * 口径与「节点收款额度校验」一致：统计该节点下全部未删除收款单（含待确认），
+     * 待确认单据同样占用节点可收款额度，避免前端展示的剩余可收款金额与后端校验不一致。
+     * </p>
+     *
+     * @param records 节点分页记录
+     */
+    private void fillReceiptAmount(List<ContractNodePageVO> records) {
+        List<Long> nodeIds = records.stream()
+                .map(ContractNodePageVO::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(nodeIds)) {
+            return;
+        }
+        List<ContractNodeReceiptAmountBO> amountList = contractNodeReceiptMapper.sumAmountByNodeIds(nodeIds);
+        Map<Long, ContractNodeReceiptAmountBO> amountMap = CollectionUtil.isEmpty(amountList)
+                ? Collections.emptyMap()
+                : amountList.stream().collect(Collectors.toMap(ContractNodeReceiptAmountBO::getContractNodeId,
+                Function.identity(), (first, second) -> first));
+        records.forEach(item -> {
+            BigDecimal receivedAmount = BigDecimal.ZERO;
+            BigDecimal pendingAmount = BigDecimal.ZERO;
+            ContractNodeReceiptAmountBO amountBO = amountMap.get(item.getId());
+            if (ObjectUtil.isNotNull(amountBO)) {
+                receivedAmount = ObjectUtil.defaultIfNull(amountBO.getReceivedAmount(), BigDecimal.ZERO);
+                pendingAmount = ObjectUtil.defaultIfNull(amountBO.getPendingAmount(), BigDecimal.ZERO);
+            }
+            item.setReceivedAmount(receivedAmount);
+            item.setPendingReceiptAmount(pendingAmount);
+            BigDecimal nodeAmount = ObjectUtil.defaultIfNull(item.getTaxNodeAmount(), BigDecimal.ZERO);
+            item.setRemainingReceivableAmount(nodeAmount.subtract(receivedAmount).max(BigDecimal.ZERO));
+        });
+    }
+
+    /**
+     * 回填节点付款金额（累计已付款 / 待确认付款 / 剩余可付款）
+     * <p>
+     * 口径与「节点付款额度校验」一致：统计该节点下全部未删除付款单（含待确认），
+     * 待确认单据同样占用节点可付款额度，避免前端展示的剩余可付款金额与后端校验不一致。
+     * </p>
+     *
+     * @param records 节点分页记录
+     */
+    private void fillPaymentAmount(List<ContractNodePageVO> records) {
+        List<Long> nodeIds = records.stream()
+                .map(ContractNodePageVO::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(nodeIds)) {
+            return;
+        }
+        List<ContractNodePaymentAmountBO> amountList = appropriationRequestMapper.sumAmountByNodeIds(nodeIds);
+        Map<Long, ContractNodePaymentAmountBO> amountMap = CollectionUtil.isEmpty(amountList)
+                ? Collections.emptyMap()
+                : amountList.stream().collect(Collectors.toMap(ContractNodePaymentAmountBO::getContractNodeId,
+                Function.identity(), (first, second) -> first));
+        records.forEach(item -> {
+            BigDecimal paidAmount = BigDecimal.ZERO;
+            BigDecimal pendingAmount = BigDecimal.ZERO;
+            ContractNodePaymentAmountBO amountBO = amountMap.get(item.getId());
+            if (ObjectUtil.isNotNull(amountBO)) {
+                paidAmount = ObjectUtil.defaultIfNull(amountBO.getPaidAmount(), BigDecimal.ZERO);
+                pendingAmount = ObjectUtil.defaultIfNull(amountBO.getPendingAmount(), BigDecimal.ZERO);
+            }
+            item.setPaidAmount(paidAmount);
+            item.setPendingPaymentAmount(pendingAmount);
+            BigDecimal nodeAmount = ObjectUtil.defaultIfNull(item.getTaxNodeAmount(), BigDecimal.ZERO);
+            item.setRemainingPayableAmount(nodeAmount.subtract(paidAmount).max(BigDecimal.ZERO));
+        });
+    }
+
+     /**
+     * 分页查询已收款 / 已付款合同节点列表（节点维度聚合收付款实绩）
+     * <p>
+     * 收款：以节点收款单「已确认」单据为实绩，年份按收款日期筛选；
+     * 付款：以节点付款单「已确认」单据为实绩，年份按付款日期筛选。
+     * </p>
+     *
+     * @param query 查询条件（含分页参数、合同类型、年份）
+     * @return 分页结果
+     */
+    @Override
+    public Page<ContractNodeFundPageVO> listContractNodeFundPage(ContractNodeFundPageQueryDTO query) {
+        Long loginId = SpaceFusionStpUtil.getLoginId();
+        // 数据范围：管理人员查全部；普通用户仅查本人作为项目负责人的项目下的节点
+        boolean manager = !SpaceFusionStpUtil.isCommonUser();
+        query.setProjectLeaderId(manager ? null : loginId);
+        // 合同类型字面值，供 SQL 判别收款 / 付款口径
+        query.setNatureValue(query.getContractNature().getValue());
+        // 年份 → 起止日期区间
+        if (ObjectUtil.isNotNull(query.getYear())) {
+            query.setYearStart(LocalDate.of(query.getYear(), 1, 1));
+            query.setYearEnd(LocalDate.of(query.getYear(), 12, 31));
+        }
+        log.info("分页查询已收款/已付款合同节点列表，登录人：{}，管理人员：{}，合同类型：{}，年份：{}",
+                loginId, manager, query.getContractNature(), query.getYear());
+
+        Page<ContractNodeFundPageVO> result = contractSubjectNodesMapper.listFundPage(query);
+        if (Objects.isNull(result) || CollectionUtil.isEmpty(result.getRecords())) {
+            return result;
+        }
+
+        // 是否足额结清：累计收/付款金额 ≥ 节点含税金额（节点金额为 0 时不判结清）
+        result.getRecords().forEach(item -> {
+            // 聚合列可能为空（该年份无实绩），统一归零，避免前端拿到 null
+            item.setFundAmount(ObjectUtil.defaultIfNull(item.getFundAmount(), BigDecimal.ZERO));
+            item.setFundTotalAmount(ObjectUtil.defaultIfNull(item.getFundTotalAmount(), BigDecimal.ZERO));
+            item.setFundCount(ObjectUtil.defaultIfNull(item.getFundCount(), 0L));
+            BigDecimal nodeAmount = ObjectUtil.defaultIfNull(item.getTaxNodeAmount(), BigDecimal.ZERO);
+            item.setSettled(nodeAmount.compareTo(BigDecimal.ZERO) > 0
+                    && CalcUtil.isGreaterEqThan(item.getFundTotalAmount(), nodeAmount));
+        });
+
+        // 项目负责人姓名回填
+        Set<Long> leaderIds = result.getRecords().stream()
+                .map(ContractNodeFundPageVO::getProjectLeaderId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (CollectionUtil.isNotEmpty(leaderIds)) {
+            Map<Long, UserBasicInfoVo> userMap = getUserBasicInfoMap();
+            result.getRecords().forEach(item -> {
+                if (Objects.isNull(item.getProjectLeaderId())) {
+                    return;
+                }
+                UserBasicInfoVo leader = userMap.get(item.getProjectLeaderId());
+                if (Objects.nonNull(leader)) {
+                    item.setProjectLeaderName(leader.getNickname());
+                }
+            });
+        }
+        return result;
+    }
+
+    /**
+     * 获取全部用户基础信息（用户ID → 用户信息），失败返回空 Map，不影响主流程
+     */
+    private Map<Long, UserBasicInfoVo> getUserBasicInfoMap() {
+        try {
+            CommonResponse<Map<Long, UserBasicInfoVo>> response = spaceFusionBasicFeignService.getBasicInfoAll();
+            if (Objects.isNull(response) || Objects.isNull(response.getInfo())) {
+                return Collections.emptyMap();
+            }
+            return response.getInfo();
+        } catch (Exception e) {
+            log.warn("获取用户信息失败，负责人姓名将为空：{}", e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
+
     private ContractVO.ContractSubjectNodeVO transNodeVo(RContractsSubjectNodes node) {
         ContractVO.ContractSubjectNodeVO nodeVO = BeanUtil.copyProperties(node, ContractVO.ContractSubjectNodeVO.class);
         nodeVO.setDingCountMap(JacksonUtil.jsonToMap(node.getDingCount(), String.class, AtomicInteger.class));
         nodeVO.setPaymentInfos(JacksonUtil.jsonToList(node.getPaymentInfo(), RContractsSubjectNodes.PaymentInfo.class));
+        List<ProofFileDTO> attachments = JacksonUtil.jsonToList(node.getAttachmentInfo(), ProofFileDTO.class);
+        nodeVO.setAttachments(CollectionUtil.isEmpty(attachments) ? Collections.emptyList() : attachments);
+        List<ContractNodeHistoryBO> history = JacksonUtil.jsonToList(node.getHistoryInfo(), ContractNodeHistoryBO.class);
+        nodeVO.setHistory(CollectionUtil.isEmpty(history) ? Collections.emptyList() : history);
         nodeVO.setTaxValidNodeAmount(CalcUtil.saveScale6(nodeVO.getPaymentInfos().stream().map(RContractsSubjectNodes.PaymentInfo::getAmount).toList()));
 
         return nodeVO;
+    }
+
+    /**
+     * 附件清洗：过滤空地址的无效文件
+     *
+     * @param attachments 附件列表，可为空
+     * @return 有效附件列表
+     */
+    private List<ProofFileDTO> normalizeAttachments(List<ProofFileDTO> attachments) {
+        if (CollectionUtil.isEmpty(attachments)) {
+            return Collections.emptyList();
+        }
+        return attachments.stream()
+                .filter(Objects::nonNull)
+                .filter(item -> StrUtil.isNotBlank(item.getFileUrl()))
+                .peek(item -> item.setFileUrl(item.getFileUrl().trim()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 附件序列化：保存为 JSON 数组
+     *
+     * @param attachments 附件列表，可为空
+     * @return JSON 字符串，空时返回空数组
+     */
+    private String toAttachmentJson(List<ProofFileDTO> attachments) {
+        return CollectionUtil.isEmpty(attachments) ? ServiceUtil.EMPTY_ARRAY_JSON : JacksonUtil.toJsonString(attachments);
+    }
+
+    /**
+     * 节点信息是否发生实际变更（名称 / 计划时间 / 金额 / 附件）
+     *
+     * @param beforeNode 变更前节点
+     * @param saveDTO    本次提交值
+     * @param attachments 本次提交的附件（已清洗）
+     * @return 有实际差异返回 true
+     */
+    private boolean hasNodeChanged(RContractsSubjectNodes beforeNode,
+                                   ContractCreateDTO.ContractSubjectNodeDTO saveDTO,
+                                   List<ProofFileDTO> attachments) {
+        if (!Objects.equals(beforeNode.getNodeName(), saveDTO.getNodeName())
+                || !Objects.equals(beforeNode.getPlannedDate(), saveDTO.getPlannedDate())
+                || !amountEquals(beforeNode.getTaxNodeAmount(), saveDTO.getTaxNodeAmount())) {
+            return true;
+        }
+        String beforeAttachments = StrUtil.isBlank(beforeNode.getAttachmentInfo())
+                ? ServiceUtil.EMPTY_ARRAY_JSON : beforeNode.getAttachmentInfo();
+        return !Objects.equals(beforeAttachments, JacksonUtil.toJsonString(attachments));
+    }
+
+    /**
+     * 金额比较：忽略精度差异
+     */
+    private boolean amountEquals(BigDecimal before, BigDecimal after) {
+        if (ObjectUtil.isNull(before) && ObjectUtil.isNull(after)) {
+            return true;
+        }
+        if (ObjectUtil.isNull(before) || ObjectUtil.isNull(after)) {
+            return false;
+        }
+        return before.compareTo(after) == 0;
+    }
+
+    /**
+     * 追加历史版本：把「变更前」的节点信息作为一条历史版本追加到数组末尾
+     * <p>最多保留 {@link #NODE_HISTORY_MAX_SIZE} 条，超出丢弃最旧的版本</p>
+     *
+     * @param beforeNode    变更前节点
+     * @param currentUserId 操作人
+     * @return 历史版本 JSON 字符串
+     */
+    private String appendHistory(RContractsSubjectNodes beforeNode, Long currentUserId) {
+        List<ContractNodeHistoryBO> historyList = JacksonUtil.jsonToList(beforeNode.getHistoryInfo(), ContractNodeHistoryBO.class);
+        if (CollectionUtil.isEmpty(historyList)) {
+            historyList = new ArrayList<>();
+        }
+
+        ContractNodeHistoryBO history = new ContractNodeHistoryBO();
+        history.setNodeName(beforeNode.getNodeName());
+        history.setPlannedDate(beforeNode.getPlannedDate());
+        history.setTaxNodeAmount(beforeNode.getTaxNodeAmount());
+        List<ProofFileDTO> beforeAttachments = JacksonUtil.jsonToList(beforeNode.getAttachmentInfo(), ProofFileDTO.class);
+        history.setAttachments(CollectionUtil.isEmpty(beforeAttachments) ? Collections.emptyList() : beforeAttachments);
+        history.setChangedBy(currentUserId);
+        history.setChangedAt(LocalDateTime.now());
+        historyList.add(history);
+
+        if (historyList.size() > NODE_HISTORY_MAX_SIZE) {
+            historyList = historyList.subList(historyList.size() - NODE_HISTORY_MAX_SIZE, historyList.size());
+        }
+        return JacksonUtil.toJsonString(historyList);
     }
 
     /**
@@ -340,8 +719,7 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
      */
     @Deprecated
     @Override
-    public Boolean updateReceivableContractNode(ReceivableContractNodeUpdateDTO contractNodeUpdateDTO, Long currentUserId) {
-        RContractsSubjectNodes cacheNode = validNode(contractNodeUpdateDTO.getId(), ContractNatureEnum.RECEIVABLE);
+    public Boolean updateReceivableContractNode(ReceivableContractNodeUpdateDTO contractNodeUpdateDTO, Long currentUserId) {        RContractsSubjectNodes cacheNode = validNode(contractNodeUpdateDTO.getId(), ContractNatureEnum.RECEIVABLE);
         BeanUtil.copyProperties(contractNodeUpdateDTO, cacheNode);
         cacheNode.setUpdatedAt(LocalDateTime.now());
         cacheNode.setUpdatedBy(currentUserId);
@@ -394,5 +772,18 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
                 .eq(!isAll, BContracts::getDelFlag, DeleteFlagEnum.NORMAL)
                 .orderByDesc(BContracts::getContractNumber).list().stream().collect(Collectors.toMap(BContracts::getId, BContracts::getContractNumber));
 
+    }
+
+    /**
+     * 获取部门名称映射，失败时降级为空集合（不影响合同主数据返回）
+     */
+    private Map<Long, String> getDeptMap() {
+        try {
+            Map<Long, String> deptMap = spaceFusionBasicFeignService.nameMapped().getInfo();
+            return Objects.isNull(deptMap) ? Collections.emptyMap() : deptMap;
+        } catch (Exception e) {
+            log.warn("获取部门基础信息失败，合同所属部门名称降级处理", e);
+            return Collections.emptyMap();
+        }
     }
 }

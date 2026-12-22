@@ -4,7 +4,31 @@
 
     <select id="listPage" resultType="com.sf.biz.model.vo.ProjectPageVO">
 
-        select brs.*
+        select brs.id,
+               brs.project_name,
+               brs.project_number,
+               brs.project_category,
+               brs.product_category,
+               brs.undertaking_unit as user_name,
+               brs.project_leader_id,
+               brs.responsible_dept_id,
+               brs.user_initial_demand,
+               brs.project_type,
+               brs.project_status,
+               brs.order_amount,
+               brs.contract_amount,
+               brs.signed_contract,
+               brs.delivery_date,
+               brs.direct_cost_limit,
+               brs.labor_cost_limit,
+               brs.indirect_allocation_limit,
+               brs.target_profit,
+               -- 已收款 / 到期未收款：不在此处取表列，改为由 Service 层按合同节点与收款单实时聚合回填；
+               -- 直接成本支出 / 人工支出 / 间接分摊支出：暂无取数口径，本期列表返回空
+               brs.created_at,
+               brs.updated_at,
+               brs.from_sync,
+               brs.version_id
 --         rdp.process_status,
 --         rdp.process_id,
 --         rdp.process_lock
@@ -18,19 +42,94 @@
         <if test="projectType != null">
             and brs.project_type = #{projectType}
         </if>
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(businessType)">
-            and brs.business_type = #{businessType}
+        <if test="projectCategory != null">
+            and brs.project_category = #{projectCategory}
         </if>
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(projectTypeAttr)">
-            and brs.project_type_attr = #{projectTypeAttr}
+        <if test="productCategory != null">
+            and brs.product_category = #{productCategory}
         </if>
-        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(fundingChannel)">
-            and brs.funding_channel = #{fundingChannel}
+        <if test="projectStatus != null">
+            and brs.project_status = #{projectStatus}
         </if>
         <if test="projectLeaderId != null">
             and brs.project_leader_id = #{projectLeaderId}
         </if>
+        <if test="signedContract != null">
+            and brs.signed_contract = #{signedContract}
+        </if>
+        <if test="deliveryDateStart != null">
+            and brs.delivery_date &gt;= #{deliveryDateStart}
+        </if>
+        <if test="deliveryDateEnd != null">
+            and brs.delivery_date &lt;= #{deliveryDateEnd}
+        </if>
         order by  created_at desc
 
     </select>
+
+    <!--
+        项目维度金额聚合（已收款 / 到期未收款）。
+
+        口径说明（金额单位：万元）：
+        1. 已收款：节点收款单中「已确认」（confirm_status = 'CONFIRMED'）的单据金额合计，按项目分组；
+        2. 到期未收款：计划时间已到（planned_date <= 基准日 today）的收款合同节点，
+           取「节点金额（tax_node_amount）− 该节点已确认收款额」的净额（下限 0），按项目分组；
+        3. 付款合同（contract_nature = 'EXPENDITURE'）的节点不计入到期未收款；
+        4. 不以 node_status = 'SETTLED' 作为过滤条件——节点只要存在一笔已确认收款即被置为 SETTLED，
+           部分收款节点会被整节点剔除，导致已收部分与未收部分同时漏统计；
+        5. 返回传入的全部项目ID，无业务数据的项目金额为 0，保证同一接口内不出现 null 与数值混用；
+        6. 性能：全部子查询均以 project_id IN (当页项目ID) 收口，单次查询完成，无 N+1。
+    -->
+    <select id="sumProjectAmount" resultType="com.sf.biz.model.bo.ProjectAmountBO">
+        WITH receipt_agg AS (
+            SELECT r.project_id,
+                   SUM(CASE WHEN r.confirm_status = 'CONFIRMED' THEN r.receipt_amount ELSE 0 END) AS received_amount
+            FROM b_contract_node_receipt r
+            WHERE r.del_flag = 0
+              AND r.project_id IN
+            <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+                #{projectId}
+            </foreach>
+            GROUP BY r.project_id
+        ),
+        node_receipt_agg AS (
+            SELECT r.contract_node_id, SUM(r.receipt_amount) AS amt
+            FROM b_contract_node_receipt r
+            WHERE r.del_flag = 0
+              AND r.confirm_status = 'CONFIRMED'
+              AND r.project_id IN
+            <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+                #{projectId}
+            </foreach>
+            GROUP BY r.contract_node_id
+        ),
+        node_agg AS (
+            SELECT rcs.project_id,
+                   SUM(CASE WHEN n.planned_date IS NOT NULL AND n.planned_date &lt;= #{today}
+                            THEN GREATEST(COALESCE(n.tax_node_amount, 0) - COALESCE(rn.amt, 0), 0)
+                            ELSE 0 END) AS due_unreceived_amount
+            FROM r_contracts_subject_nodes n
+                     INNER JOIN r_contracts_subject rcs ON rcs.id = n.contract_subject_id AND rcs.del_flag = 0
+                     INNER JOIN b_contracts bc ON bc.id = n.contract_id AND bc.del_flag = 0
+                     LEFT JOIN node_receipt_agg rn ON rn.contract_node_id = n.id
+            WHERE n.del_flag = 0
+              AND bc.contract_nature = 'RECEIVABLE'
+              AND rcs.project_id IN
+            <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+                #{projectId}
+            </foreach>
+            GROUP BY rcs.project_id
+        )
+        SELECT p.id                                     AS project_id,
+               COALESCE(ra.received_amount, 0)           AS received_amount,
+               COALESCE(na.due_unreceived_amount, 0)     AS due_unreceived_amount
+        FROM b_projects p
+                 LEFT JOIN receipt_agg ra ON ra.project_id = p.id
+                 LEFT JOIN node_agg na ON na.project_id = p.id
+        WHERE p.id IN
+        <foreach collection="projectIds" item="projectId" open="(" separator="," close=")">
+            #{projectId}
+        </foreach>
+    </select>
+
 </mapper>
