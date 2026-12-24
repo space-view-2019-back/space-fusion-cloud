@@ -181,11 +181,11 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 //                }
                 /* 校验遥测帧是否重复 */
                 Long satelliteId = frameDataMessage.getSatelliteId();
-//                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
-//                    BSatellite satellite = CacheManager.getBSatellite(satelliteId);
-//                    log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
-//                    return ConsumeOrderlyStatus.SUCCESS;
-//                }
+                if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
+                    BSatellite satellite = CacheManager.getBSatellite(satelliteId);
+                    log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
+                    return ConsumeOrderlyStatus.SUCCESS;
+                }
                 /* 实时遥测过境时自动暂停CAN数据解析 */
                 TelemetryParseConfig parseConfig = frameDataMessage.getParseConfig();
                 if (SatRocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG.equals(messageExt.getTopic())) {
