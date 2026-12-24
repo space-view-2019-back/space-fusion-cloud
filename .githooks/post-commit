@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# post-commit：把本次提交中的数据库变更说明文档归档
+#
+# 归档目录：md/db-change-archive/
+# 文件名  ：<日期> - <commit title>.md      例：2026-12-24 - feat：合同节点收付款.md
+#
+# 归档后用 `git commit --amend` 修正本次提交，保证仓库状态干净、提交内文件即归档态。
+# 合并提交（多父）不做 amend，只改名并暂存，打印提示。
+# ---------------------------------------------------------------------------
+set -u
+
+# 防止 amend 触发的递归
+if [ "${DB_CHANGE_ARCHIVE_GUARD:-}" = "1" ]; then
+  exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT" || exit 0
+
+WORK_DIR="md/db-change"
+ARCHIVE_DIR="md/db-change-archive"
+
+RED=$'\033[31m'; GRN=$'\033[32m'; YEL=$'\033[33m'; RST=$'\033[0m'
+
+# --- 取本次提交中新增/修改的变更说明文档 -------------------------------------
+pending=""
+while IFS= read -r -d '' f; do
+  [ -n "$f" ] || continue
+  case "$f" in
+    "$WORK_DIR"/*.md)
+      base="$(basename "$f")"
+      case "$base" in _*) continue ;; esac
+      pending="$pending$f"$'\n'
+      ;;
+  esac
+done < <(git show --name-only --pretty=format: -z --first-parent HEAD -- "$WORK_DIR" 2>/dev/null)
+
+if [ -z "$pending" ]; then
+  exit 0
+fi
+
+# --- 取 commit 信息 ----------------------------------------------------------
+commit_date="$(git log -1 --format=%ad --date=format:%Y-%m-%d)"
+commit_title="$(git log -1 --format=%s)"
+parent_count="$(git log -1 --format=%P | wc -w | tr -d ' ')"
+
+# --- 文件名净化：Windows 非法字符 + 冒号转全角 --------------------------------
+sanitize_title() {
+  printf '%s' "$1" \
+    | tr -d '\r' \
+    | sed -e 's/:/：/g' \
+    | sed -e 's/[\\/:*?"<>|]/／/g' \
+    | sed -e 's/[[:space:]]\{1,\}/ /g' \
+    | sed -e 's/^ *//' -e 's/ *$//'
+}
+
+safe_title="$(sanitize_title "$commit_title")"
+if [ -z "$safe_title" ]; then
+  safe_title="untitled"
+fi
+
+mkdir -p "$ARCHIVE_DIR"
+
+moved=0
+suffix=1
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if [ ! -f "$f" ]; then
+    continue
+  fi
+  suffix=$((suffix + 1))
+  if [ "$suffix" -eq 2 ]; then
+    dest_name="${commit_date} - ${safe_title}.md"
+  else
+    dest_name="${commit_date} - ${safe_title} (${suffix}).md"
+  fi
+  dest="${ARCHIVE_DIR}/${dest_name}"
+
+  # 同名已存在时继续加序号
+  n=2
+  while [ -e "$dest" ]; do
+    dest_name="${commit_date} - ${safe_title} (${n}).md"
+    dest="${ARCHIVE_DIR}/${dest_name}"
+    n=$((n + 1))
+  done
+
+  git mv "$f" "$dest" 2>/dev/null || { mv "$f" "$dest" || continue; }
+  moved=$((moved + 1))
+  echo "  已归档：$dest"
+done < <(printf "%s" "$pending")
+
+if [ "$moved" -eq 0 ]; then
+  exit 0
+fi
+
+git add -A "$ARCHIVE_DIR" "$WORK_DIR" >/dev/null 2>&1
+
+if [ "$parent_count" -gt 1 ]; then
+  echo ""
+  echo "${YEL}[提示] 这是合并提交，未执行 amend；归档改名已暂存，请在下次提交中一并提交。${RST}"
+  exit 0
+fi
+
+if DB_CHANGE_ARCHIVE_GUARD=1 git commit --amend --no-edit --no-verify >/dev/null 2>&1; then
+  echo ""
+  echo "${GRN}[完成] 变更说明文档已归档并修正到本次提交：${RST}"
+  echo "  文件名规则：<日期> - <commit title>.md"
+else
+  echo ""
+  echo "${YEL}[提示] 归档完成但 amend 失败，改名已暂存，请在下次提交中一并提交。${RST}"
+fi
+exit 0

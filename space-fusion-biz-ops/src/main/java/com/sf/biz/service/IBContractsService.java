@@ -33,6 +33,23 @@ public interface IBContractsService extends IService<BContracts> {
 
 
     /**
+     * 单独保存合同标的（新增或编辑）及其节点
+     * <p>
+     * 语义与 {@link #saveContract} 的标的部分一致，但只作用于单个标的，不改动合同主表、
+     * 不删除其它标的（避免全量覆盖误删）。
+     * <ul>
+     *     <li>标的ID为空视为新增，有值视为编辑（编辑时须属于所传合同）</li>
+     *     <li>节点ID为空视为新增节点，有值视为编辑节点（须属于当前标的）</li>
+     *     <li>节点编辑复用 {@link #saveContractNode} 逻辑：附件必填、变更留痕、历史版本</li>
+     * </ul>
+     *
+     * @param contractSubjectSaveDTO 合同标的新增/编辑DTO
+     * @param currentUserId 当前用户ID
+     * @return 合同标的ID
+     */
+    CommonResponse<Long> saveContractSubject(ContractSubjectSaveDTO contractSubjectSaveDTO, Long currentUserId);
+
+    /**
      * 根据ID获取合同详情（包含节点信息）
      * @param contractId 合同ID
      * @return 合同详情VO

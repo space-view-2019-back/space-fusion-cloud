@@ -272,6 +272,9 @@ public class ContractNodeController {
     @SatPermission(apiDesc = "合同节点分页列表")
     @Operation(summary = "合同节点分页列表",
             description = "分页查询合同节点列表，节点中带出项目负责人（projectLeaderId/projectLeaderName）；"
+                    + "支持按是否逾期（overdue）过滤：true-仅逾期节点，false-仅未逾期节点，不传-全部；"
+                    + "支持按计划时间区间（plannedDateStart/plannedDateEnd，含边界）过滤；"
+                    + "支持按结清状态（settled）过滤：true-仅无剩余金额的节点，false-仅仍有剩余金额的节点（口径为节点金额减已确认收付款额，非节点状态），不传-全部；"
                     + "管理人员可查全部节点，普通用户仅可查本人负责项目的节点")
     @PostMapping("/page")
     public CommonResponse<Page<ContractNodePageVO>> listContractNodePage(@Valid @RequestBody ContractNodePageQueryDTO contractNodePageQueryDTO) {
@@ -419,7 +422,7 @@ public class ContractNodeController {
     /**
      * 确认收款
      * <p>必须上传确认附件；确认成功后回写节点累计已收款金额、收/支时间、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）。</p>
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态。</p>
      *
      * @param confirmDTO 确认收款DTO（收款单ID、确认附件）
      * @return 是否确认成功
@@ -427,7 +430,8 @@ public class ContractNodeController {
     @SatPermission(apiDesc = "确认收款")
     @Operation(summary = "确认收款",
             description = "确认节点收款单：必须上传确认附件；确认成功后回写节点累计已收款金额、"
-                    + "节点收/支时间、实际完成时间与确认人，并将节点状态置为完成状态（SETTLED 已结清）；"
+                    + "节点收/支时间、实际完成时间与确认人，并在确认金额足额节点含税金额时将节点状态置为完成状态"
+                    + "（SETTLED 已结清），未足额则保持待收款等中间态；"
                     + "同一收款单不可重复确认；仅管理人员（超管 / 本模块管理员）可确认")
     @PostMapping("/receipt/confirm")
     public CommonResponse<Boolean> confirmNodeReceipt(@Valid @RequestBody ContractNodeReceiptConfirmDTO confirmDTO) {
@@ -439,7 +443,7 @@ public class ContractNodeController {
      * 批量确认收款
      * <p>一次确认多条已发起的节点收款单，多条单据<b>共用同一份确认凭证</b>；
      * 确认成功后按节点回写累计已收款金额、收/支时间、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）。</p>
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态。</p>
      *
      * @param confirmDTO 批量确认DTO（收款单ID列表、确认附件）
      * @return 是否确认成功
@@ -448,7 +452,8 @@ public class ContractNodeController {
     @Operation(summary = "批量确认收款",
             description = "批量确认节点收款单：传入多条待确认收款单ID，共享同一份确认附件；"
                     + "全部校验通过后统一置为已确认（CONFIRMED），并按涉及节点分别回写累计已收款金额、"
-                    + "节点收/支时间、实际完成时间与确认人，将节点状态置为完成状态（SETTLED 已结清）；"
+                    + "节点收/支时间、实际完成时间与确认人，并在确认金额足额节点含税金额时将节点状态置为完成状态"
+                    + "（SETTLED 已结清），未足额则保持待收款等中间态；"
                     + "任一收款单不存在或已确认则整批不落库；仅管理人员（超管 / 本模块管理员）可确认")
     @PostMapping("/receipt/confirmBatch")
     public CommonResponse<Boolean> confirmNodeReceiptBatch(@Valid @RequestBody ContractNodeReceiptBatchConfirmDTO confirmDTO) {
@@ -515,7 +520,7 @@ public class ContractNodeController {
     /**
      * 确认付款
      * <p>必须上传确认附件；确认成功后回写节点累计已付款金额、收/支时间、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）。</p>
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态。</p>
      *
      * @param confirmDTO 确认付款DTO（付款单ID、确认附件）
      * @return 是否确认成功
@@ -523,7 +528,8 @@ public class ContractNodeController {
     @SatPermission(apiDesc = "确认付款")
     @Operation(summary = "确认付款",
             description = "确认节点付款单：必须上传确认附件；确认成功后回写节点累计已付款金额、"
-                    + "节点收/支时间、实际完成时间与确认人，并将节点状态置为完成状态（SETTLED 已结清）；"
+                    + "节点收/支时间、实际完成时间与确认人，并在确认金额足额节点含税金额时将节点状态置为完成状态"
+                    + "（SETTLED 已结清），未足额则保持待付款等中间态；"
                     + "同一付款单不可重复确认；仅管理人员（超管 / 本模块管理员）可确认")
     @PostMapping("/payment/confirm")
     public CommonResponse<Boolean> confirmNodePayment(@Valid @RequestBody ContractNodePaymentConfirmDTO confirmDTO) {
@@ -535,7 +541,7 @@ public class ContractNodeController {
      * 批量确认付款
      * <p>一次确认多条已发起的节点付款单，多条单据<b>共用同一份确认凭证</b>；
      * 确认成功后按节点回写累计已付款金额、收/支时间、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）。</p>
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态。</p>
      *
      * @param confirmDTO 批量确认DTO（付款单ID列表、确认附件）
      * @return 是否确认成功
@@ -544,7 +550,8 @@ public class ContractNodeController {
     @Operation(summary = "批量确认付款",
             description = "批量确认节点付款单：传入多条待确认付款单ID，共享同一份确认附件；"
                     + "全部校验通过后统一置为已确认（CONFIRMED），并按涉及节点分别回写累计已付款金额、"
-                    + "节点收/支时间、实际完成时间与确认人，将节点状态置为完成状态（SETTLED 已结清）；"
+                    + "节点收/支时间、实际完成时间与确认人，并在确认金额足额节点含税金额时将节点状态置为完成状态"
+                    + "（SETTLED 已结清），未足额则保持待付款等中间态；"
                     + "任一付款单不存在或已确认则整批不落库；仅管理人员（超管 / 本模块管理员）可确认")
     @PostMapping("/payment/confirmBatch")
     public CommonResponse<Boolean> confirmNodePaymentBatch(@Valid @RequestBody ContractNodePaymentBatchConfirmDTO confirmDTO) {

@@ -58,6 +58,27 @@ public class ContractController {
     }
 
     /**
+     * 保存合同标的
+     * <p>
+     * 单独保存某个已存在合同下的合同标的及其节点，不改动合同主表、不影响其它标的。
+     * </p>
+     *
+     * @param contractSubjectSaveDTO 合同标的新增/编辑DTO
+     * @return 合同标的ID
+     */
+    @SatPermission(apiDesc = "保存合同标的")
+    @Operation(summary = "保存合同标的",
+            description = "新增或编辑合同标的及其节点；标的ID为空视为新增，有值视为编辑（须属于所传合同）；"
+                    + "节点ID为空视为新增节点，有值视为编辑节点（须属于当前标的，编辑节点附件必填并留痕）；返回合同标的ID")
+    @PostMapping("/subject/save")
+    public CommonResponse<Long> saveContractSubject(@Valid @RequestBody ContractSubjectSaveDTO contractSubjectSaveDTO) {
+        log.info("开始保存合同标的，标的ID：{}，合同ID：{}", contractSubjectSaveDTO.getId(),
+                contractSubjectSaveDTO.getContractId());
+        Long currentUserId = SpaceFusionStpUtil.getLoginId();
+        return contractsService.saveContractSubject(contractSubjectSaveDTO, currentUserId);
+    }
+
+    /**
      * 合同导入解析（不落库）
      *
      * @param file 合同导入模板

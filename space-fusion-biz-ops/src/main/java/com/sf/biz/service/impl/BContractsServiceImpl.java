@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -194,6 +195,66 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         contractsSubjectNodesService.saveOrUpdateBatch(saveContractsSubjectNodeList);
         contractsSubjectService.saveOrUpdateBatch(saveContractsSubjectList);
         return CommonResponse.success();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CommonResponse<Long> saveContractSubject(ContractSubjectSaveDTO contractSubjectSaveDTO, Long currentUserId) {
+        log.info("开始保存合同标的，标的ID：{}，合同ID：{}，操作人：{}", contractSubjectSaveDTO.getId(),
+                contractSubjectSaveDTO.getContractId(), currentUserId);
+        // 1. 校验合同存在
+        BContracts contract = getById(contractSubjectSaveDTO.getContractId());
+        if (Objects.isNull(contract) || DeleteFlagEnum.REMOVE.equals(contract.getDelFlag())) {
+            throw new InvalidParamException("关联的合同不存在");
+        }
+        // 2. 校验所属项目存在
+        if (Objects.isNull(projectsService.getById(contractSubjectSaveDTO.getProjectId()))) {
+            throw new InvalidParamException("关联的项目不存在");
+        }
+
+        // 3. 保存合同标的：ID为空视为新增，有值视为编辑
+        boolean isAdd = contractSubjectSaveDTO.isAdd();
+        RContractsSubject contractsSubject = BeanUtil.copyProperties(contractSubjectSaveDTO, RContractsSubject.class);
+        if (isAdd) {
+            contractsSubject.setId(IdUtil.getSnowflakeNextId());
+            contractsSubject.setContractId(contract.getId());
+            contractsSubject.pushCreatedInfo(currentUserId);
+        } else {
+            RContractsSubject beforeSubject = contractsSubjectService.getById(contractSubjectSaveDTO.getId());
+            if (Objects.isNull(beforeSubject) || DeleteFlagEnum.REMOVE.equals(beforeSubject.getDelFlag())) {
+                throw new InvalidParamException("合同标的不存在");
+            }
+            if (!Objects.equals(beforeSubject.getContractId(), contract.getId())) {
+                throw new InvalidParamException("合同标的与合同不匹配");
+            }
+            // 保留服务端维护的字段（归属合同、删除标识、创建信息）
+            contractsSubject.setContractId(beforeSubject.getContractId());
+            contractsSubject.setDelFlag(beforeSubject.getDelFlag());
+            contractsSubject.setCreatedAt(beforeSubject.getCreatedAt());
+            contractsSubject.setCreatedBy(beforeSubject.getCreatedBy());
+            contractsSubject.pushUpdatedInfo(currentUserId);
+        }
+        contractsSubjectService.saveOrUpdate(contractsSubject);
+
+        // 4. 保存节点：新增节点或编辑节点（复用节点保存逻辑，含附件校验、变更留痕、历史版本）
+        EntityValidateUtil.valid(contractSubjectSaveDTO.getSubjectNodeList());
+        for (ContractCreateDTO.ContractSubjectNodeDTO subjectNodeDTO : contractSubjectSaveDTO.getSubjectNodeList()) {
+            if (contract.isSystemNode() && Objects.isNull(subjectNodeDTO.getNodeId())) {
+                throw new InvalidParamException(subjectNodeDTO.getNodeName() + ": 缺失nodeId");
+            }
+            if (!subjectNodeDTO.isAdd()) {
+                RContractsSubjectNodes beforeNode = contractsSubjectNodesService.getById(subjectNodeDTO.getId());
+                if (Objects.isNull(beforeNode) || DeleteFlagEnum.REMOVE.equals(beforeNode.getDelFlag())) {
+                    throw new InvalidParamException("合同节点不存在");
+                }
+                if (!Objects.equals(beforeNode.getContractSubjectId(), contractsSubject.getId())) {
+                    throw new InvalidParamException("合同节点与合同标的不匹配");
+                }
+            }
+            subjectNodeDTO.setContractSubjectId(contractsSubject.getId());
+            saveContractNode(subjectNodeDTO, currentUserId);
+        }
+        return CommonResponse.success(contractsSubject.getId());
     }
 
     @Override
@@ -415,13 +476,18 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
         page.setProjectLeaderId(manager ? null : loginId);
         log.info("分页查询合同节点列表，登录人：{}，管理人员：{}", loginId, manager);
 
+        // 逾期过滤：口径与列表返回的 overdue 标记保持一致（计划时间当天 18:00 之前不算逾期）
+        LocalDateTime now = LocalDateTime.now();
+        if (Objects.nonNull(page.getOverdue())) {
+            page.setOverdueBefore(buildOverdueBefore(now));
+        }
+
         Page<ContractNodePageVO> result = contractSubjectNodesMapper.listPage(page);
         if (Objects.isNull(result) || CollectionUtil.isEmpty(result.getRecords())) {
             return result;
         }
 
         // 附件解析 + 逾期标记
-        LocalDateTime now = LocalDateTime.now();
         result.getRecords().forEach(item -> {
             List<ProofFileDTO> attachments = JacksonUtil.jsonToList(item.getAttachmentInfo(), ProofFileDTO.class);
             item.setAttachments(CollectionUtil.isEmpty(attachments) ? Collections.emptyList() : attachments);
@@ -455,6 +521,24 @@ public class BContractsServiceImpl extends ServiceImpl<BContractsMapper, BContra
             });
         }
         return result;
+    }
+
+    /**
+     * 计算逾期判定基准日期
+     * <p>
+     * 逾期口径：节点计划时间当天 18:00 之前不算逾期，超过 18:00 即算逾期；
+     * 等价于「计划时间早于基准日期即为逾期」，其中：
+     * <ul>
+     *     <li>当前时间在 18:00 之前 → 基准日期为今天（今天的计划时间尚未到点，不算逾期）</li>
+     *     <li>当前时间在 18:00 之后 → 基准日期为明天（今天的计划时间已过 18:00，算逾期）</li>
+     * </ul>
+     *
+     * @param now 当前时间
+     * @return 逾期判定基准日期
+     */
+    private LocalDate buildOverdueBefore(LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
+        return now.toLocalTime().isAfter(LocalTime.of(18, 0)) ? today.plusDays(1) : today;
     }
 
     /**

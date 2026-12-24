@@ -19,7 +19,7 @@ public enum ContractNodeStatusEnum {
     INCOMPLETE("INCOMPLETE"),
 
     /**
-     * 预收款
+     * 部分收款（款已到账但未足额，足额即置为已结清）
      */
     ADVANCE_RECEIVED("ADVANCE_RECEIVED"),
 
@@ -39,12 +39,12 @@ public enum ContractNodeStatusEnum {
     PENDING_INVOICE("PENDING_INVOICE"),
 
     /**
-     * 待开票、预收款
+     * 待开票、部分收款
      */
     PENDING_INVOICE_ADVANCE_RECEIVED("PENDING_INVOICE_ADVANCE_RECEIVED"),
 
     /**
-     * 预付款
+     * 部分付款（款已支付但未足额，足额即置为已结清）
      */
     ADVANCE_PAYMENT("ADVANCE_PAYMENT"),
 
@@ -59,7 +59,7 @@ public enum ContractNodeStatusEnum {
     PENDING_RECEIPT("PENDING_RECEIPT"),
 
     /**
-     * 待收票、预付款
+     * 待收票、部分付款
      */
     PENDING_RECEIPT_ADVANCE_PAYMENT("PENDING_RECEIPT_ADVANCE_PAYMENT");
 

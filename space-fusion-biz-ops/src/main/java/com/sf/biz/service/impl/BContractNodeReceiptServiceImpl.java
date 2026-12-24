@@ -59,7 +59,7 @@ import java.util.stream.Collectors;
  * 节点收款单 服务实现类（收款侧统一收款单据）
  * </p>
  * <p>
- * 两个入口共用同一张表 {@code b_contract_node_receipt}，结果一致（已确认后节点置为完成状态）：
+ * 两个入口共用同一张表 {@code b_contract_node_receipt}，结果一致（已确认且金额足额后节点置为完成状态）：
  * </p>
  * <ul>
  *     <li>市场部直接登记（原「到款通知单」）：登记即已确认，节点随即完成</li>
@@ -210,7 +210,7 @@ public class BContractNodeReceiptServiceImpl extends ServiceImpl<BContractNodeRe
             updateById(receipt);
         }
 
-        // 6. 回写节点：累计已收款金额、实际完成时间、确认人，节点置为完成状态（已结清）
+        // 6. 回写节点：累计已收款金额、实际完成时间、确认人，确认金额足额节点含税金额时节点置为完成状态（已结清），未足额保持待收 / 待付等中间态
         for (Long nodeId : nodeIds) {
             recalcNodeReceiptState(nodeId);
         }
@@ -426,7 +426,10 @@ public class BContractNodeReceiptServiceImpl extends ServiceImpl<BContractNodeRe
         }
 
         if (totalAmount.compareTo(BigDecimal.ZERO) > 0) {
-            // 有已确认收款：节点完成（已结清）
+            // 有已确认收款：回写收款结果并按「足额才结清」的口径重算节点状态
+            // 说明：足额（已确认收款合计 >= 节点含税金额）才置 SETTLED（已结清），
+            //      未足额时按状态机回退为「待收款 / 预收款」等中间态，
+            //      避免出现「已收 49.5 / 节点 50 / 剩余 0.5 却显示已结清」的自相矛盾数据
             contractsSubjectNodesService.lambdaUpdate()
                     .eq(RContractsSubjectNodes::getId, contractNodeId)
                     .set(RContractsSubjectNodes::getTaxValidNodeAmount, totalAmount)
@@ -437,7 +440,18 @@ public class BContractNodeReceiptServiceImpl extends ServiceImpl<BContractNodeRe
                             RContractsSubjectNodes::getActualCompletionDate, latestReceiptDate)
                     .set(ObjectUtil.isNull(node.getConfirmUserId()),
                             RContractsSubjectNodes::getConfirmUserId, latestConfirmUserId)
-                    .set(RContractsSubjectNodes::getNodeStatus, ContractNodeStatusEnum.SETTLED)
+                    .update();
+            // 重算节点状态：先置 INCOMPLETE 清除「已结清」终态标记，再由状态机按金额判定
+            node.setTaxValidNodeAmount(totalAmount);
+            node.setNodeStatus(ContractNodeStatusEnum.INCOMPLETE);
+            BContracts contract = ObjectUtil.isNull(node.getContractId())
+                    ? null : contractsService.getById(node.getContractId());
+            if (ObjectUtil.isNotNull(contract)) {
+                contractsSubjectNodesService.calculateNodeStatusInternal(node, contract.getContractNature());
+            }
+            contractsSubjectNodesService.lambdaUpdate()
+                    .eq(RContractsSubjectNodes::getId, contractNodeId)
+                    .set(RContractsSubjectNodes::getNodeStatus, node.getNodeStatus())
                     .update();
             return;
         }

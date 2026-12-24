@@ -1,5 +1,6 @@
 package com.sf.biz.service;
 
+import com.sf.biz.model.vo.project.ProjectProgressLatestVO;
 import com.sf.biz.model.vo.project.ProjectProgressVO;
 
 import java.util.List;
@@ -29,5 +30,16 @@ public interface IProjectProgressTimelineService {
      * @return 合并后的进展列表
      */
     List<ProjectProgressVO> listTimelineByProjectId(Long projectId);
+
+    /**
+     * 批量查询多个项目的最近一期进展
+     * <p>合并「导入的周进展」与「手工填报的进展」后，按与
+     * {@link #listTimelineByProjectId(Long)} 一致的口径取每个项目最新的一条，
+     * 用于列表页一次性展示，避免逐项目查询。</p>
+     *
+     * @param projectIds 项目ID集合
+     * @return 每个项目最近一期的进展列表（无进展记录的项目不出现在结果中）
+     */
+    List<ProjectProgressLatestVO> listLatestByProjectIds(List<Long> projectIds);
 
 }

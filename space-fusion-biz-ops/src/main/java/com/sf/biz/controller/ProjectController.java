@@ -12,6 +12,7 @@ import com.sf.biz.model.dto.project.ProjectCreateDTO;
 import com.sf.biz.model.dto.project.ProjectDeleteRequestDTO;
 import com.sf.biz.model.dto.project.ProjectDetailRequestDTO;
 import com.sf.biz.model.dto.project.ProjectPageQueryDTO;
+import com.sf.biz.model.dto.project.ProjectProgressLatestBatchDTO;
 import com.sf.biz.model.dto.project.ProjectProgressReportDTO;
 import com.sf.biz.model.dto.project.ProjectUpdateDTO;
 import com.sf.biz.model.entity.BProjects;
@@ -19,6 +20,7 @@ import com.sf.biz.model.enums.ProjectTypeEnum;
 import com.sf.biz.model.vo.ProjectPageVO;
 import com.sf.biz.model.vo.ProjectVO;
 import com.sf.biz.model.vo.project.ProjectImportRowVO;
+import com.sf.biz.model.vo.project.ProjectProgressLatestVO;
 import com.sf.biz.model.vo.project.ProjectProgressVO;
 import com.sf.biz.service.IBProjectsProgressService;
 import com.sf.biz.service.IBProjectsService;
@@ -325,6 +327,23 @@ public class ProjectController {
     public CommonResponse<List<ProjectProgressVO>> listWeeklyProgress(@RequestBody @Valid ProjectDetailRequestDTO requestDTO) {
         log.info("开始查询项目进展时间线，项目ID: {}", requestDTO.getProjectId());
         return CommonResponse.success(progressTimelineService.listTimelineByProjectId(requestDTO.getProjectId()));
+    }
+
+
+    /**
+     * 批量查询项目最近一期进展
+     * <p>合并「导入的周进展」与「手工填报的进展」后，每个项目取最近的一条，
+     * 用于列表页一次性展示「当期主要进展」。</p>
+     *
+     * @param requestDTO 项目ID列表
+     * @return 各项目最近一期的进展列表（无进展记录的项目不出现在结果中）
+     */
+    @Operation(summary = "批量查询项目最近一期进展", description = "按项目ID列表批量查询每个项目合并后的最近一期进展（导入周进展 + 手工填报），用于列表页展示当期主要进展")
+    @PostMapping("/progress/latest/batch")
+    @SatPermission(apiDesc = "批量查询项目最近一期进展")
+    public CommonResponse<List<ProjectProgressLatestVO>> listLatestProgress(@RequestBody @Valid ProjectProgressLatestBatchDTO requestDTO) {
+        log.info("开始批量查询项目最近一期进展，项目数量: {}", requestDTO.getProjectIds().size());
+        return CommonResponse.success(progressTimelineService.listLatestByProjectIds(requestDTO.getProjectIds()));
     }
 
 

@@ -165,12 +165,14 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
 
     @Override
     public void calculateNodeStatusInternal(RContractsSubjectNodes node, ContractNatureEnum contractNature) {
-        // 「已结清」为终态：确认收 / 付款后节点即为完成状态，不再被后续状态重算降级
-        // 说明：付款侧确认付款后节点置为 SETTLED，若无此保护，钉钉回调、发票标记、节点编辑等
-        //      后续动作触发的状态重算会把节点降级为「待收票、预付款」等中间态，与
-        //      「确认后节点即完成」的约定相悖；删除付款单时 recalcNodePaymentState 会先把
-        //      节点状态置为 INCOMPLETE 再重算，故终态保护不会阻断付款实绩的回退。
-        if (ContractNodeStatusEnum.SETTLED.equals(node.getNodeStatus())) {
+        // 「已结清」以【确认收 / 付款金额足额】为唯一口径：金额未足额一律不进终态
+        // 说明：
+        // 1) 历史上确认收 / 付款只要「有金额」就把节点置为 SETTLED，导致 49.5 / 50 这类部分收款节点
+        //    被误标为已结清（节点金额、已收金额、剩余可收金额三列与节点状态自相矛盾）；
+        // 2) 足额结清后 SETTLED 为终态——钉钉回调、发票标记、节点编辑等非金额动作不降级；
+        //    但确认金额被删改而不再足额时，recalcNodeReceiptState / recalcNodePaymentState 会先把
+        //    节点状态置为 INCOMPLETE 再重算，故终态保护不会阻断金额回退。
+        if (ContractNodeStatusEnum.SETTLED.equals(node.getNodeStatus()) && isAmountSettled(node)) {
             return;
         }
         ContractNodeStatusEnum nodeStatus = ContractNatureEnum.RECEIVABLE.equals(contractNature) ? ContractNodeStatusEnum.ADVANCE_PAYMENT : ContractNodeStatusEnum.PENDING_PAYMENT;
@@ -183,6 +185,13 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
         BigDecimal taxValidNodeAmount = node.getTaxValidNodeAmount(); // R: 确认节点金额（含税）
 
         boolean hasNodeAmount = CalcUtil.isGreaterThan(taxValidNodeAmount,BigDecimal.ZERO);
+
+        // 确认收 / 付款金额已足额节点含税金额：直接结清
+        // 说明：结清只看金额口径，是否足额开票由 completeNodeInvoice 独立表达，不参与结清判定
+        if (isAmountSettled(node)) {
+            node.setNodeStatus(ContractNodeStatusEnum.SETTLED);
+            return;
+        }
 
         if (ContractNatureEnum.RECEIVABLE.equals(contractNature)) {
             // H=收款
@@ -250,6 +259,21 @@ public class RContractsSubjectNodesServiceImpl extends ServiceImpl<RContractSubj
                 }
             }
         }
+    }
+
+    /**
+     * 判断节点的确认收 / 付款金额是否已足额
+     * <p>足额口径：节点含税金额 &gt; 0，且确认收 / 付款金额（taxValidNodeAmount）&gt;= 节点含税金额；
+     * 节点金额缺失或为 0 时无法判定，视为未足额。
+     *
+     * @param node 节点信息
+     * @return 是否已足额
+     */
+    private boolean isAmountSettled(RContractsSubjectNodes node) {
+        BigDecimal nodeAmount = ObjectUtil.defaultIfNull(node.getTaxNodeAmount(), BigDecimal.ZERO);
+        BigDecimal confirmedAmount = ObjectUtil.defaultIfNull(node.getTaxValidNodeAmount(), BigDecimal.ZERO);
+        return nodeAmount.compareTo(BigDecimal.ZERO) > 0
+                && confirmedAmount.compareTo(nodeAmount) >= 0;
     }
 
     @Override

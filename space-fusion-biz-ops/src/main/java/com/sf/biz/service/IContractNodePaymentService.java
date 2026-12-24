@@ -21,7 +21,7 @@ import java.util.List;
  * 节点付款单 服务类（付款侧统一付款单据）
  * </p>
  * <p>
- * 两个入口共用同一张表 {@code b_appropriation_request}，结果一致（已确认后节点置为完成状态）：
+ * 两个入口共用同一张表 {@code b_appropriation_request}，结果一致（已确认且金额足额后节点置为完成状态）：
  * ① 登记即已确认（原「合同经费拨款请示」{@code saveRegisteredPayment}）：登记后节点随即完成；
  * ② 负责人发起付款 + 管理人员确认（{@code initiatePayment} → {@code confirmPayment}）：
  * 发起时上传付款凭证，确认时上传确认凭证，确认后节点随即完成。
@@ -42,7 +42,7 @@ public interface IContractNodePaymentService extends IService<BAppropriationRequ
 
     /**
      * 确认节点付款（管理人员确认）：确认节点付款单，回写节点累计已付款金额、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态
      *
      * @param confirmDTO    确认付款DTO（须上传确认附件）
      * @param currentUserId 当前操作人
@@ -61,7 +61,7 @@ public interface IContractNodePaymentService extends IService<BAppropriationRequ
     CommonResponse<Boolean> confirmPaymentBatch(@Valid ContractNodePaymentBatchConfirmDTO batchConfirmDTO, Long currentUserId);
 
     /**
-     * 登记付款（原「合同经费拨款请示」入口）：登记即视为已确认，节点随即置为完成状态
+     * 登记付款（原「合同经费拨款请示」入口）：登记即视为已确认，确认金额足额节点含税金额时节点随即置为完成状态（已结清）
      *
      * @param saveDTO       登记付款DTO（合同、节点、付款金额、发票类型等）
      * @param currentUserId 当前操作人
@@ -91,7 +91,7 @@ public interface IContractNodePaymentService extends IService<BAppropriationRequ
     /**
      * 按节点重算付款结果与节点状态
      * <p>用于付款单新增、修改、删除后同步节点：累计已付款金额取该节点所有「已确认」付款单合计；
-     * 有已确认付款时节点置为完成状态（已结清），否则按现有状态计算逻辑回退</p>
+     * 有已确认付款且金额足额节点含税金额时节点置为完成状态（已结清），未足额时按现有状态计算逻辑回退为中间态</p>
      *
      * @param contractNodeId 合同节点ID
      */

@@ -69,6 +69,12 @@
 | info.records[].projectNames[] | string | — | 合同项目名称集合 |
 | info.records[].accumulatedRatio | number | — | 完成率 |
 | info.records[].updatedAt | string(date-time) | — | 更新时间 |
+| info.records[].projectNumbers | array<string> | — | 项目编号集合（合同标的关联项目的项目编号） |
+| info.records[].projectNumbers[] | string | — | 项目编号集合（合同标的关联项目的项目编号） |
+| info.records[].deptIdList | array<integer(int64)> | — | 所属部门ID集合（合同标的关联项目的责任部门） |
+| info.records[].deptIdList[] | integer(int64) | — | 所属部门ID集合（合同标的关联项目的责任部门） |
+| info.records[].deptNames | array<string> | — | 所属部门名称集合 |
+| info.records[].deptNames[] | string | — | 所属部门名称集合 |
 | info.records[].subjectList | array<ContractSubjectVO> | — | 合同标的列表 |
 | info.records[].subjectList[].id | integer(int64) | — | 数据ID，新增时不传，修改时必填 |
 | info.records[].subjectList[].taxAmount | number | — | 含税单价 |

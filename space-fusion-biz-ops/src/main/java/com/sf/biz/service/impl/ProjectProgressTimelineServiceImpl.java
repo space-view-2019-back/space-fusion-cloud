@@ -1,6 +1,8 @@
 package com.sf.biz.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.sf.biz.model.enums.ProjectWeeklyProgressSourceEnum;
+import com.sf.biz.model.vo.project.ProjectProgressLatestVO;
 import com.sf.biz.model.vo.project.ProjectProgressVO;
 import com.sf.biz.model.vo.project.ProjectWeeklyProgressVO;
 import com.sf.biz.service.IBProjectsProgressService;
@@ -16,9 +18,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -55,9 +59,44 @@ public class ProjectProgressTimelineServiceImpl implements IProjectProgressTimel
         if (Objects.isNull(projectId)) {
             return Collections.emptyList();
         }
+        List<ProjectProgressVO> timeline = mergeTimeline(
+                weeklyProgressService.listByProjectId(projectId),
+                projectsProgressService.listByProjectId(projectId));
+        fillCreatorNames(timeline);
+        return timeline;
+    }
+
+    @Override
+    public List<ProjectProgressLatestVO> listLatestByProjectIds(List<Long> projectIds) {
+        if (CollectionUtil.isEmpty(projectIds)) {
+            return Collections.emptyList();
+        }
+        List<ProjectProgressVO> timeline = mergeTimeline(
+                weeklyProgressService.listByProjectIds(projectIds),
+                projectsProgressService.listByProjectIds(projectIds));
+        // 时间线已升序排列，同一项目后写入的即为更晚的记录，最后一次写入即为最近一期
+        Map<Long, ProjectProgressVO> latestMap = new LinkedHashMap<>();
+        for (ProjectProgressVO item : timeline) {
+            if (Objects.isNull(item.getProjectId())) {
+                continue;
+            }
+            latestMap.put(item.getProjectId(), item);
+        }
+        return latestMap.values().stream()
+                .map(this::transLatestVO)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 合并两类进展数据并按时间线排序
+     * <p>导入的周进展内容落在 {@code content}，手工填报记录的内容落在 {@code currentProgress}，
+     * 周期取填报日。</p>
+     */
+    private List<ProjectProgressVO> mergeTimeline(List<ProjectWeeklyProgressVO> weeklyList,
+                                                   List<ProjectProgressVO> reportList) {
         List<ProjectProgressVO> timeline = new ArrayList<>();
         // 导入的周进展：内容落在 content，周区间为模板动态列的周期
-        for (ProjectWeeklyProgressVO weekly : weeklyProgressService.listByProjectId(projectId)) {
+        for (ProjectWeeklyProgressVO weekly : weeklyList) {
             if (Objects.isNull(weekly)) {
                 continue;
             }
@@ -75,7 +114,7 @@ public class ProjectProgressTimelineServiceImpl implements IProjectProgressTimel
                     .build());
         }
         // 手工填报记录：周期取填报日，进展内容取「当期进展」，「下期计划」单独带出
-        for (ProjectProgressVO report : projectsProgressService.listByProjectId(projectId)) {
+        for (ProjectProgressVO report : reportList) {
             if (Objects.isNull(report) || Objects.isNull(report.getCreatedAt())) {
                 continue;
             }
@@ -96,8 +135,26 @@ public class ProjectProgressTimelineServiceImpl implements IProjectProgressTimel
                     .build());
         }
         timeline.sort(TIMELINE_COMPARATOR);
-        fillCreatorNames(timeline);
         return timeline;
+    }
+
+    /**
+     * 转「最近一期进展」VO
+     * <p>进展内容统一落在 {@code currentProgress}：导入记录取周进展内容，手工记录取当期进展。</p>
+     */
+    private ProjectProgressLatestVO transLatestVO(ProjectProgressVO item) {
+        String progressText = Objects.isNull(item.getCurrentProgress())
+                ? item.getContent()
+                : item.getCurrentProgress();
+        return ProjectProgressLatestVO.builder()
+                .projectId(item.getProjectId())
+                .currentProgress(progressText)
+                .nextPlan(item.getNextPlan())
+                .periodStartDate(item.getPeriodStartDate())
+                .periodEndDate(item.getPeriodEndDate())
+                .source(item.getSource())
+                .createdAt(item.getCreatedAt())
+                .build();
     }
 
     /**

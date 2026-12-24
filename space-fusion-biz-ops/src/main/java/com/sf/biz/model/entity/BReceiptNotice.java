@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  * <p>
  * 收款侧统一收款单据后，本实体与 {@link BContractNodeReceipt} 共用同一张表
  * （{@code b_contract_node_receipt}），仅代表 {@code source_type = 'MARKET'} 的
- * 「市场部直接登记」来源：登记即已确认，节点随即置为完成状态。
+ * 「市场部直接登记」来源：登记即已确认，确认金额足额节点含税金额时节点随即置为完成状态（已结清）。
  * </p>
  *
  * @since 2026-11-13

@@ -1,3 +1,7 @@
 # Shell 脚本必须保持 LF 行尾，否则在 Linux 容器中 shebang 会变成 "#!/bin/bash\r"，
 # 执行时报 "exec xxx.sh: no such file or directory"
 *.sh text eol=lf
+
+# Git Hooks 必须保持 LF 行尾与 Unix 可执行位，否则在 sh 下 shebang 失效
+.githooks/pre-commit  text eol=lf
+.githooks/post-commit text eol=lf

@@ -43,4 +43,13 @@ public interface IBProjectsWeeklyProgressService extends IService<BProjectsWeekl
      */
     List<ProjectWeeklyProgressVO> listByProjectId(Long projectId);
 
+    /**
+     * 批量查询多个项目的周进展列表
+     * <p>仅用于列表页一次性取回多个项目的周进展记录，避免逐项目查询。</p>
+     *
+     * @param projectIds 项目ID集合
+     * @return 周进展列表，按周期起始日升序
+     */
+    List<ProjectWeeklyProgressVO> listByProjectIds(List<Long> projectIds);
+
 }

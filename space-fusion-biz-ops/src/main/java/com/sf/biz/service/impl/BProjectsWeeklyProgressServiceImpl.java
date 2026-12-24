@@ -114,6 +114,36 @@ public class BProjectsWeeklyProgressServiceImpl
     }
 
     @Override
+    public List<ProjectWeeklyProgressVO> listByProjectIds(List<Long> projectIds) {
+        if (CollectionUtil.isEmpty(projectIds)) {
+            return Collections.emptyList();
+        }
+        List<BProjectsWeeklyProgress> records = lambdaQuery()
+                .in(BProjectsWeeklyProgress::getProjectId, projectIds)
+                .eq(BProjectsWeeklyProgress::getDelFlag, DeleteFlagEnum.NORMAL)
+                .orderByAsc(BProjectsWeeklyProgress::getPeriodStartDate)
+                .orderByAsc(BProjectsWeeklyProgress::getPeriodEndDate)
+                .list();
+        if (CollectionUtil.isEmpty(records)) {
+            return Collections.emptyList();
+        }
+        return records.stream()
+                .map(item -> ProjectWeeklyProgressVO.builder()
+                        .id(item.getId())
+                        .projectId(item.getProjectId())
+                        .projectNumber(item.getProjectNumber())
+                        .periodStartDate(item.getPeriodStartDate())
+                        .periodEndDate(item.getPeriodEndDate())
+                        .content(item.getContent())
+                        .sortNo(item.getSortNo())
+                        .source(item.getSource())
+                        .createdAt(item.getCreatedAt())
+                        .createdBy(item.getCreatedBy())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<ProjectWeeklyProgressVO> listByProjectId(Long projectId) {
         if (Objects.isNull(projectId)) {
             return Collections.emptyList();

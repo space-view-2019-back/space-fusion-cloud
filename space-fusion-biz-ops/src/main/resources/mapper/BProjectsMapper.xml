@@ -63,7 +63,8 @@
         <if test="deliveryDateEnd != null">
             and brs.delivery_date &lt;= #{deliveryDateEnd}
         </if>
-        order by  created_at desc
+        <!-- 列表默认按更新时间倒序：编辑/流转（如转订单）过的项目排在最前，便于前端刷新后定位到刚操作的记录 -->
+        order by brs.updated_at desc nulls last, brs.created_at desc, brs.id desc
 
     </select>
 

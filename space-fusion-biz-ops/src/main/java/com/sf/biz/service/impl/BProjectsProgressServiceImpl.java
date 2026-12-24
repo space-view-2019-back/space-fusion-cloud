@@ -102,6 +102,28 @@ public class BProjectsProgressServiceImpl
     }
 
     /**
+     * 批量查询多个项目的手工填报进展记录
+     * <p>不回填填报人姓名：列表页只需要进展内容与时间。</p>
+     */
+    @Override
+    public List<ProjectProgressVO> listByProjectIds(List<Long> projectIds) {
+        if (CollectionUtil.isEmpty(projectIds)) {
+            return Collections.emptyList();
+        }
+        List<BProjectsProgress> records = lambdaQuery()
+                .in(BProjectsProgress::getProjectId, projectIds)
+                .eq(BProjectsProgress::getDelFlag, DeleteFlagEnum.NORMAL)
+                .orderByDesc(BProjectsProgress::getCreatedAt)
+                .list();
+        if (CollectionUtil.isEmpty(records)) {
+            return Collections.emptyList();
+        }
+        return records.stream()
+                .map(this::transVO)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * 实体转VO
      */
     private ProjectProgressVO transVO(BProjectsProgress progress) {

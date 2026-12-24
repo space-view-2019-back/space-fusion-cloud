@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </p>
  * <p>
  * 收款侧统一收款单据后，到款通知单 = 节点收款单的「市场部直接登记」入口：
- * 与 {@code b_contract_node_receipt} 共用同一张表，登记即视为已确认，节点随即置为完成状态。
+ * 与 {@code b_contract_node_receipt} 共用同一张表，登记即视为已确认，确认金额足额节点含税金额时节点随即置为完成状态（已结清）。
  * 业务校验与节点回写统一由 {@link IContractNodeReceiptService} 处理。
  * </p>
  *

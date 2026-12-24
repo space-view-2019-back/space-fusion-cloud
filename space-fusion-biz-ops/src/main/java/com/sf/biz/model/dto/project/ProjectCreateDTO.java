@@ -3,6 +3,7 @@ package com.sf.biz.model.dto.project;
 import com.sf.biz.model.enums.ProjectCodeRule;
 import com.sf.biz.model.enums.ProjectProductCategoryEnum;
 import com.sf.biz.model.enums.ProjectTypeEnum;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
@@ -14,6 +15,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -199,6 +201,15 @@ public class ProjectCreateDTO {
     @Digits(integer = 16, fraction = 2, message = "间接分摊支出最多两位小数")
     @Schema(description = "间接分摊支出（万元），在研字段，非必填；实际发生额")
     private BigDecimal indirectAllocationAmount;
+
+    /**
+     * 创建时间
+     * <p>非必填；前端可显式指定历史创建时间（如数据补录），格式 yyyy-MM-dd HH:mm:ss；
+     * 不传时由后端以系统当前时间落库</p>
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @Schema(description = "创建时间，非必填；不传则以后端系统当前时间落库，格式 yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime createdAt;
 
     /**
      * 周进展列表

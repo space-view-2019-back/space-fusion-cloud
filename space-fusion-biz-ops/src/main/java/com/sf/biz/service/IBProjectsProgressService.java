@@ -36,4 +36,13 @@ public interface IBProjectsProgressService extends IService<BProjectsProgress> {
      */
     List<ProjectProgressVO> listByProjectId(Long projectId);
 
+    /**
+     * 批量查询多个项目的进展填报历史
+     * <p>仅用于列表页一次性取回多个项目的进展记录，避免逐项目查询。</p>
+     *
+     * @param projectIds 项目ID集合
+     * @return 进展记录列表，按填报时间倒序
+     */
+    List<ProjectProgressVO> listByProjectIds(List<Long> projectIds);
+
 }

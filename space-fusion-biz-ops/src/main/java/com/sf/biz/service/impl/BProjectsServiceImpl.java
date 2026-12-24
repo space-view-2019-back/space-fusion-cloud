@@ -127,6 +127,11 @@ public class BProjectsServiceImpl extends ServiceImpl<BProjectsMapper, BProjects
         project.setProjectNumber(Objects.isNull(code) ? generateProjectNumber(createDTO.getProjectCategory()) : code);
         // 状态：创建时初始化为「推进中」
         project.setProjectStatus(ProjectStatusEnum.IN_PROGRESS);
+        // 创建时间：前端未传则默认取系统当前时间；创建人取当前登录用户
+        project.setCreatedAt(Objects.isNull(project.getCreatedAt()) ? LocalDateTime.now() : project.getCreatedAt());
+        project.setCreatedBy(currentUser.getUserId());
+        project.setUpdatedAt(LocalDateTime.now());
+        project.setUpdatedBy(currentUser.getUserId());
         project.resetRequestId();
         project.resetVersion();
 

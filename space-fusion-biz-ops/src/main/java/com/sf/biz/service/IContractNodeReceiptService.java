@@ -21,7 +21,7 @@ import java.util.List;
  * 节点收款单 服务类（收款侧统一收款单据）
  * </p>
  * <p>
- * 两个入口共用同一张表，结果一致（已确认后节点置为完成状态）：
+ * 两个入口共用同一张表，结果一致（已确认且金额足额后节点置为完成状态）：
  * ① 市场部直接登记（原「到款通知单」{@code saveMarketReceipt}）：登记即已确认，节点随即完成；
  * ② 负责人发起请款 + 市场部确认（{@code initiateReceipt} → {@code confirmReceipt}）：
  * 发起时上传请款凭证，确认时上传确认凭证，确认后节点随即完成。
@@ -42,7 +42,7 @@ public interface IContractNodeReceiptService extends IService<BContractNodeRecei
 
     /**
      * 确认收款（市场部确认）：确认节点收款单，回写节点累计已收款金额、实际完成时间与确认人，
-     * 并将节点状态置为完成状态（已结清）
+     * 并在确认金额足额节点含税金额时将节点状态置为完成状态（已结清），未足额则保持待收 / 待付等中间态
      *
      * @param confirmDTO   确认收款DTO（须上传确认附件）
      * @param currentUserId 当前操作人
@@ -61,7 +61,7 @@ public interface IContractNodeReceiptService extends IService<BContractNodeRecei
     CommonResponse<Boolean> confirmReceiptBatch(@Valid ContractNodeReceiptBatchConfirmDTO batchConfirmDTO, Long currentUserId);
 
     /**
-     * 市场部直接登记收款（原「到款通知单」入口）：登记即视为已确认，节点随即置为完成状态
+     * 市场部直接登记收款（原「到款通知单」入口）：登记即视为已确认，确认金额足额节点含税金额时节点随即置为完成状态（已结清）
      *
      * @param saveDTO      到款通知单保存DTO
      * @param currentUserId 当前操作人
@@ -91,7 +91,7 @@ public interface IContractNodeReceiptService extends IService<BContractNodeRecei
     /**
      * 按节点重算收款结果与节点状态
      * <p>用于收款单新增、修改、删除后同步节点：累计已收款金额取该节点所有「已确认」收款单合计；
-     * 有已确认收款时节点置为完成状态（已结清），否则按现有状态计算逻辑回退</p>
+     * 有已确认收款且金额足额节点含税金额时节点置为完成状态（已结清），未足额时按现有状态计算逻辑回退为中间态</p>
      *
      * @param contractNodeId 合同节点ID
      */
