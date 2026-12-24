@@ -43,9 +43,8 @@ public class CanFrameHandleThread extends Thread {
     private void initThread() {
         /* 初始化如队列 */
         String json = JacksonUtil.toJsonString(parseDatConfig);
-        SpringUtil.getBean(IRedisService.class).hSet(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE, parseDatConfig.getObsFilePath(), json);
+        SpringUtil.getBean(IRedisService.class).hSet(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_CAN_FRAME_HANDLE, parseDatConfig.getObsFilePath(), json);
         log.info("加入【CAN遥测析队列】==>> {}", json);
-
 
     }
 
@@ -55,7 +54,14 @@ public class CanFrameHandleThread extends Thread {
            handleDat();
        } catch (Exception e) {
            log.error("CanFrameHandleThread 发现未知异常", e);
+       } finally {
+           endThread();
        }
+    }
+
+    private void endThread() {
+        SpringUtil.getBean(IRedisService.class).hDel(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_CAN_FRAME_HANDLE, parseDatConfig.getObsFilePath());
+        log.info("回放完成，移除【CAN遥测解析队列】==>> {}", parseDatConfig.getObsFilePath());
     }
 
     public void handleDat() throws IOException {
@@ -101,7 +107,7 @@ public class CanFrameHandleThread extends Thread {
                     }else{
                         startTimestamp.set(frameUnpackResult.getFrameData().getSatelliteTime());
                     }
-                    rocketMQService .syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG, frameUnpackResult.getFrameData());
+//                    rocketMQService .syncSendOrderly(SatRocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG, frameUnpackResult.getFrameData());
                     rocketMQService .syncBatchSendOrderly(
                             SatRocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG, frameUnpackResult.getPackageDataList()
                     );

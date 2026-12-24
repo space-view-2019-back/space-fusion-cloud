@@ -29,6 +29,13 @@ public class SatRedisGlobalConstant {
      */
     public static final String HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE = "SMC:TELEMETRY:DATA_TRANS_PACKAGE";
 
+    /**
+     * 待回放的CAN/帧遥测数据文件
+     * key-fixed field-obsFilePath value-parseDatConfigJson
+     */
+    public static final String HASH_SMS_TELEMETRY_CAN_FRAME_HANDLE = "SMC:TELEMETRY:CAN_FRAME_HANDLE";
+
+
 
     /**
      * 离指定时间最近的两行数

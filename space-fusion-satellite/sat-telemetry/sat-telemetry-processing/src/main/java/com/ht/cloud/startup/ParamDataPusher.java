@@ -6,6 +6,7 @@ import com.ht.cloud.constant.SatRedisGlobalConstant;
 import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.thread.CanFrameHandleThread;
 import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.EfParamPushThread;
 import com.ht.cloud.thread.HyParamPushThread;
@@ -102,6 +103,13 @@ public class ParamDataPusher implements CommandLineRunner {
         if (CollectionUtil.isNotEmpty(objectMap)) {
             objectMap.values().forEach(objVal -> {
                 singleThreadPool.execute(new DataTransPackageThread(JacksonUtil.parseObject(objVal.toString(), ParseDatConfig.class)));
+            });
+        }
+        log.info("========CAN遥测解析队列初始化==========");
+        Map<Object, Object> canObjectMap = redisService.hGetAll(SatRedisGlobalConstant.HASH_SMS_TELEMETRY_CAN_FRAME_HANDLE);
+        if (CollectionUtil.isNotEmpty(canObjectMap)) {
+            canObjectMap.values().forEach(objVal -> {
+                singleThreadPool.execute(new CanFrameHandleThread(JacksonUtil.parseObject(objVal.toString(), ParseDatConfig.class)));
             });
         }
     }
